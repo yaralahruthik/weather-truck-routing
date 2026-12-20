@@ -2,7 +2,7 @@
 
 import os
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "truck_routing.web.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "truck_routing.platform.settings")
 
 import logging
 import uuid
@@ -14,10 +14,10 @@ from pyodide.ffi import to_js
 from workers import WorkerEntrypoint, asgi, env, wait_until
 
 # Load everything now, so that the first request does not have to.
-import truck_routing.web.urls  # noqa: F401
-from truck_routing.providers.weather_budget import PLACES_PER_DAY, SharedBudget
-from truck_routing.web import services
-from truck_routing.web.asgi import application
+import truck_routing.urls  # noqa: F401
+from truck_routing.platform import services
+from truck_routing.platform.asgi import application
+from truck_routing.platform.weather_budget import PLACES_PER_DAY, SharedBudget
 
 logger = logging.getLogger(__name__)
 

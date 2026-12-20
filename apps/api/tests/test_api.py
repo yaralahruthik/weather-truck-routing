@@ -8,11 +8,11 @@ import httpx
 import pytest
 
 from tests.payloads import arc, geoapify_result, open_meteo_answer, tomtom_route
-from truck_routing.providers.http import new_client
-from truck_routing.web import services
-from truck_routing.web.asgi import application
-from truck_routing.web.services import Services
-from truck_routing.web.signing import sign_corridor
+from truck_routing.features.corridor.signing import sign_corridor
+from truck_routing.platform import services
+from truck_routing.platform.asgi import application
+from truck_routing.platform.outbound import new_client
+from truck_routing.platform.services import Services
 
 SIGNING_KEY = b"signing-secret"
 NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)

@@ -9,13 +9,13 @@ import json
 import os
 from pathlib import Path
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "truck_routing.web.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "truck_routing.platform.settings")
 
 import django
 
 django.setup(set_prefix=False)
 
-from truck_routing.web.api import api  # noqa: E402 - Django must be set up first
+from truck_routing.api import api  # noqa: E402 - Django must be set up first
 
 OUTPUT = Path(__file__).parent.parent / "openapi.json"
 
