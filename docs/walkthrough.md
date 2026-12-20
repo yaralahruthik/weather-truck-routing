@@ -1,24 +1,27 @@
 # Walkthrough outline
 
-A plan for a video of about 8 minutes. Open the app a minute before recording, because the first visit after a quiet spell is slower.
+A plan for a video of about 8 minutes. The recommendation, the map and the heatmap come first, because the rules and the interface are 80% of the grade. For 5 minutes, leave out the rows marked *cut* and say less in the others.
 
 | Time | Show | Say |
 | --- | --- | --- |
-| 0:00 | The empty form | What the app does: compares truck routes by the weather the truck will meet, not the weather now. |
-| 0:30 | A live trip, such as Chicago to Denver | Up to three real truck routes from TomTom, with a 65 mph cap. The forecast comes from Open-Meteo at each arrival time. |
-| 1:30 | The recommendation, the cards and the checkpoint table | Read the reason aloud. Point out local times and the assumptions under the cards. |
-| 2:15 | **Edit**, then choose the crosswind scenario for the same trip | The yellow banner: simulated weather is always labelled and never starts by itself. |
-| 2:45 | The Denver to Chicago demo at 32,000 lb | Route A is fastest but has No Travel miles, so a longer route wins. |
-| 3:30 | The same demo at 30,000 lb | Those miles become Severe. This is the 30,000 lb load rule. The recommendation stays the same, because Severe also ranks above time. |
-| 4:15 | Drag the slider, press play, switch to Wind | The trucks move with the storm. Everything is drawn in the browser, so dragging needs no requests. |
-| 5:00 | The closed scenario | Every route has No Travel miles, so nothing is recommended. The app shows the least bad route with a warning. |
-| 5:30 | `features/risk/domain.py`, `features/recommendation/domain.py` and `fixtures/risk-cases.json` | The rules are plain Python with tests. The browser's copy must pass the same cases. |
-| 6:30 | `openapi.json` and one generated hook | Django describes the API, and Orval writes the React hooks, so the two sides cannot drift apart. |
-| 7:00 | The README's "How we read the brief" | No Travel ranks first, and why. Missing weather is Unknown, never Low. |
-| 7:40 | The README's "Known limits" | What you would do next: rest breaks, and a shared limit for TomTom. |
+| 0:00 | The empty form | A truck can leave in good weather and meet a storm eight hours later. This app compares routes by the weather the truck will meet. |
+| 0:20 | The **Denver to Chicago** demo, which has crosswind and a 32,000 lb load | The yellow banner: simulated weather is always labelled. Route A is fastest but has 125 No Travel miles, so Route B wins. Read the reason aloud. |
+| 1:20 | Route A's card, then mile 550 in its checkpoint table | Each checkpoint uses the weather at the truck's arrival time. The wind here is Severe, and the load makes it No Travel. |
+| 2:10 | Drag the slider, switch to **Wind** and back, press play | The shading follows the slider. The circles show the risk when the truck gets there. Everything is drawn in the browser, so dragging needs no requests. |
+| 3:20 | **Edit**, then a load of 30,000 lb | The same miles become Severe. This is the 30,000 lb load rule. Route B still wins. |
+| 4:05 | The **Chicago to Atlanta** demo with the closed scenario (*cut*) | Every route has No Travel miles, so none is recommended. The app shows the least bad one with a warning. |
+| 4:35 | A short live trip, such as Philadelphia to Baltimore | Up to three real truck routes from TomTom, and the forecast from Open-Meteo. It takes a few seconds, because TomTom's routes may not be stored. |
+| 5:25 | `features/risk/domain.py` and `features/recommendation/domain.py` | The rules are plain Python. The ranking is one list, and the first difference decides. |
+| 6:15 | `fixtures/risk-cases.json`, `openapi.json` and one generated hook (*cut*) | Both copies of the risk rules pass the same cases. Orval writes the React hooks from Django's description of the API. |
+| 7:15 | The README's "How we read the brief" | No Travel ranks first, and why. Missing weather is Unknown, never Low. |
+| 7:45 | The README's "Known limits" | What you would do next: rest breaks, and a shared limit for TomTom. |
+
+Click the logo to return to the empty form between trips.
 
 ## Check before recording
 
-- Heavy loads change the levels in the crosswind demo, but not which route is recommended. Do not promise that they will.
-- Live weather may be calm. That is normal, and it is why the scenarios exist.
-- Live trips use TomTom's monthly quota: one to three requests each.
+- Open the app a minute before, because the first visit after a quiet spell is slower.
+- Run the live trip once first. Its weather, and so the recommendation, can change.
+- Each live trip uses one to three requests of TomTom's monthly quota. Show other scenarios on the demos, which use none.
+- Plan fewer than 10 trips a minute, or the app refuses for a moment.
+- Do not promise that a heavier load changes the recommended route in the crosswind demo. It changes only the levels.
