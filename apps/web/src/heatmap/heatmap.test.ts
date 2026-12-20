@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { parseHex, RISK_COLOURS, UNKNOWN_COLOUR } from "@/domain/colours";
-import { RiskLevel } from "@/domain/risk";
+import { RiskLevel, riskLevel } from "@/domain/risk";
 
 import { distanceToMarked } from "./distance";
 import { buildGrid, CORRIDOR_MILES } from "./grid";
 import { milesPerUnit, project, unproject } from "./mercator";
 import { HeatmapPainter, type View } from "./paint";
+import { RiskScale } from "./risk-scale";
 import type { Grid, LonLat, WeatherField } from "./types";
 
 const DENVER: LonLat = [-104.99, 39.74];
@@ -153,6 +154,37 @@ describe("buildGrid", () => {
       ],
     });
     expect(Math.max(long.width, long.height)).toBeLessThanOrEqual(1025);
+  });
+});
+
+describe("RiskScale", () => {
+  it.each([20_000, 32_000, 42_000])(
+    "agrees with the rules away from the limits, at %i lb",
+    (load) => {
+      const scale = new RiskScale(load);
+      const check = (name: "wind" | "rain" | "snow", top: number, edge: number) => {
+        const { perStep, last, danger, colour } = scale[name];
+        for (let value = 0; value < top; value += top / 997) {
+          const level = (v: number) =>
+            riskLevel(
+              name === "wind" ? v : 0,
+              name === "rain" ? v : 0,
+              name === "snow" ? v : 0,
+              load,
+            );
+          if (level(value - edge) !== level(value + edge)) continue;
+          const index = Math.min(last, Math.round(value * perStep));
+          expect([danger[index], colour[index]]).toEqual([level(value), level(value)]);
+        }
+      };
+      check("wind", 80, 0.9);
+      check("rain", 2, 0.012);
+      check("snow", 6, 0.06);
+    },
+  );
+
+  it("fits its colours in one byte each", () => {
+    expect(new RiskScale(42_000).palette.length / 4).toBeLessThanOrEqual(256);
   });
 });
 

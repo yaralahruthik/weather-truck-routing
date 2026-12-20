@@ -1,25 +1,12 @@
-import {
-  CONDITION_RAMPS,
-  parseHex,
-  RISK_COLOURS,
-  type Rgb,
-  UNKNOWN_COLOUR,
-} from "@/domain/colours";
-import { type Condition, LIMITS, RISK_LEVELS, riskLevel } from "@/domain/risk";
+import { CONDITION_RAMPS, parseHex, type Rgb, UNKNOWN_COLOUR } from "@/domain/colours";
+import { type Condition, LIMITS } from "@/domain/risk";
 
+import { RiskScale } from "./risk-scale";
 import type { Grid, HeatmapLayer, WeatherField } from "./types";
 
 const CONDITIONS = ["wind", "rain", "snow"] as const;
 
-/** Low covers most of most trips, so it stays faint and lets the map show through. */
-const RISK_OPACITY = [0.3, 0.62, 0.68, 0.72, 0.8] as const;
 const UNKNOWN_OPACITY = 0.6;
-/**
- * Neighbouring risk colours mix this close to a limit, so the edges look smooth. The mix is
- * even at the limit itself, and everywhere else the colour is exactly the level's own.
- */
-const EDGE: Record<Condition, number> = { wind: 0.8, rain: 0.01, snow: 0.05 };
-const EDGE_STEPS = 8;
 const RAMP_STEPS = 256;
 const RAMP_OPACITY = [0.25, 0.8] as const;
 
@@ -38,6 +25,7 @@ export class HeatmapPainter {
   readonly #grid: Grid;
   readonly #field: WeatherField;
   readonly #blended: Record<Condition, Float32Array>;
+  #scale = new RiskScale(0);
 
   constructor(grid: Grid, field: WeatherField) {
     this.#grid = grid;
@@ -56,12 +44,14 @@ export class HeatmapPainter {
       complete = this.#blendHours(condition, hour) && complete;
     }
 
+    if (this.#scale.loadWeight !== loadWeight) this.#scale = new RiskScale(loadWeight);
+    const scale = this.#scale;
     const { pixels, opacity, weight, sampleIndex, neighbours, width } = this.#grid;
     const { wind, rain, snow } = this.#blended;
     const image = this.image;
     const single = layer === "risk" ? null : this.#blended[layer];
     const steps = layer === "risk" ? 0 : (RAMP_STEPS - 1) / LIMITS[layer][3];
-    const colours = layer === "risk" ? RISK_TABLE : RAMP_TABLES[layer];
+    const colours = layer === "risk" ? scale.palette : RAMP_TABLES[layer];
 
     for (let p = 0, i = 0; p < pixels.length; p++, i += neighbours) {
       let entry: number;
@@ -80,13 +70,13 @@ export class HeatmapPainter {
           r += share * rain[sample]!;
           s += share * snow[sample]!;
         }
-        entry = this.#riskEntry(w, r, s, loadWeight);
+        entry = this.#riskEntry(scale, w, r, s);
       } else {
         entry = this.#riskEntry(
+          scale,
           this.#at(wind, i, false),
           this.#at(rain, i, false),
           this.#at(snow, i, false),
-          loadWeight,
         );
       }
 
@@ -107,20 +97,22 @@ export class HeatmapPainter {
     }
   }
 
-  /** The level's colour, or a mix of two that this writes to the end of the table. */
-  #riskEntry(wind: number, rain: number, snow: number, loadWeight: number): number {
-    const calmer = levelNear(wind, rain, snow, loadWeight, -1);
-    if (calmer === levelNear(wind, rain, snow, loadWeight, 1)) return calmer;
-    const mix = MIXED_ENTRY * 4;
-    for (let channel = 0; channel < 4; channel++) {
-      let sum = 0;
-      for (let step = 0; step < EDGE_STEPS; step++) {
-        const offset = (2 * step + 1) / EDGE_STEPS - 1;
-        sum += RISK_TABLE[levelNear(wind, rain, snow, loadWeight, offset) * 4 + channel]!;
-      }
-      RISK_TABLE[mix + channel] = Math.round(sum / EDGE_STEPS);
+  #riskEntry(scale: RiskScale, w: number, r: number, s: number): number {
+    const { wind, rain, snow } = scale;
+    // Truncating after adding a half rounds, and is much faster than Math.round.
+    let index = (w * wind.perStep + 0.5) | 0;
+    if (index > wind.last) index = wind.last;
+    let worst = wind.danger[index]!;
+    let entry = wind.colour[index]!;
+    index = (r * rain.perStep + 0.5) | 0;
+    if (index > rain.last) index = rain.last;
+    if (rain.danger[index]! > worst) {
+      worst = rain.danger[index]!;
+      entry = rain.colour[index]!;
     }
-    return MIXED_ENTRY;
+    index = (s * snow.perStep + 0.5) | 0;
+    if (index > snow.last) index = snow.last;
+    return snow.danger[index]! > worst ? snow.colour[index]! : entry;
   }
 
   /** Returns false if any sample lacks a reading at this time. */
@@ -169,22 +161,6 @@ export class HeatmapPainter {
   }
 }
 
-/** The level if every reading were a little lower (-1) or higher (1). */
-function levelNear(wind: number, rain: number, snow: number, loadWeight: number, offset: number) {
-  return riskLevel(
-    wind + EDGE.wind * offset,
-    rain + EDGE.rain * offset,
-    snow + EDGE.snow * offset,
-    loadWeight,
-  );
-}
-
-/** One more entry than there are levels: the last is for the mix at an edge. */
-const MIXED_ENTRY = RISK_LEVELS.length;
-const RISK_TABLE = table([
-  ...RISK_LEVELS.map((level) => [parseHex(RISK_COLOURS[level]), RISK_OPACITY[level]] as const),
-  [[0, 0, 0], 0],
-]);
 const UNKNOWN_TABLE = table([
   [parseHex(UNKNOWN_COLOUR), UNKNOWN_OPACITY],
   [parseHex(UNKNOWN_COLOUR), UNKNOWN_OPACITY / 4],

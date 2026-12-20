@@ -56,7 +56,7 @@ test("plans a trip and explains the recommendation", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText("1 h after departure")).toBeVisible();
   await page.getByRole("button", { name: "Wind", exact: true }).click();
-  await expect(page.getByText("55+ mph")).toBeVisible();
+  await expect(page.getByText("In mph. Marks show where each risk level starts.")).toBeVisible();
 
   // A Checkpoint opens on the map.
   await page.getByRole("button", { name: "Show the checkpoint at 500 mi on the map" }).click();

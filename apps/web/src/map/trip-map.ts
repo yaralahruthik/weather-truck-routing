@@ -111,6 +111,8 @@ export class TripMap {
     for (const route of plan.routes) {
       for (const { lon, lat } of route.points) bounds.extend([lon, lat]);
     }
+    // The slider has just appeared below the map and changed its height.
+    this.#map.resize();
     const narrow = this.#map.getContainer().clientWidth < 640;
     this.#map.fitBounds(bounds, {
       padding: narrow

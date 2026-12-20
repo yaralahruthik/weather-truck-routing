@@ -50,11 +50,11 @@ export function Legend({ layer, hasUnknown }: { layer: HeatmapLayer; hasUnknown:
             {limit}
           </span>
         ))}
-        <span className="absolute right-0">
-          {strongest}+ {CONDITION_UNITS[layer]}
-        </span>
+        <span className="absolute right-0">{strongest}+</span>
       </div>
-      <p className="text-muted-foreground">Marks show where each risk level starts.</p>
+      <p className="text-muted-foreground">
+        In {CONDITION_UNITS[layer]}. Marks show where each risk level starts.
+      </p>
       {hasUnknown && (
         <p className="mt-1 flex items-center gap-1.5">
           <span className="size-2.5 rounded-sm" style={{ background: UNKNOWN_COLOUR }} /> No data
