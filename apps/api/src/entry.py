@@ -24,6 +24,9 @@ logger = logging.getLogger(__name__)
 _KEYS_PER_READ = 100
 
 
+# Answers from bindings arrive as Python values: a JavaScript Map or object is already a dict.
+
+
 class KvCache:
     def __init__(self, namespace: Any) -> None:
         self._namespace = namespace
@@ -33,7 +36,7 @@ class KvCache:
         try:
             for i in range(0, len(keys), _KEYS_PER_READ):
                 entries = await self._namespace.get(to_js(keys[i : i + _KEYS_PER_READ]), "text")
-                found |= {key: value for key, value in entries.to_py().items() if value}
+                found |= {key: value for key, value in entries.items() if value}
         except Exception:
             logger.warning("Reading the cache failed", exc_info=True)
         return found
@@ -59,9 +62,9 @@ class KvLedger:
     async def used(self, day: str) -> int:
         try:
             page = await self._namespace.list(_object(prefix=f"weather-used:{day}:"))
-            if not page.list_complete:
+            if not page["list_complete"]:
                 return PLACES_PER_DAY
-            return sum(int(entry.metadata) for entry in page.keys)
+            return sum(int(entry["metadata"]) for entry in page["keys"])
         except Exception:
             logger.warning("Reading the weather budget failed", exc_info=True)
             return 0  # The limit per minute still holds.
