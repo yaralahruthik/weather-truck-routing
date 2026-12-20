@@ -1,0 +1,26 @@
+{
+  "name": "weather-truck-routing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel \"/^dev:/\"",
+    "dev:web": "pnpm --filter @truck-routing/web dev",
+    "dev:api": "cd apps/api && uv run pywrangler dev --port 8787",
+    "codegen": "cd apps/api && uv run python scripts/export_openapi.py && cd ../web && pnpm codegen",
+    "build": "pnpm --recursive run build",
+    "lint": "oxlint --deny-warnings && cd apps/api && uv run ruff check .",
+    "format": "oxfmt && cd apps/api && uv run ruff format .",
+    "format:check": "oxfmt --check && cd apps/api && uv run ruff format --check .",
+    "typecheck": "pnpm --recursive run typecheck && cd apps/api && uv run mypy",
+    "test": "pnpm --recursive run test && cd apps/api && uv run pytest"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "packageManager": "pnpm@11.22.0"
+}
