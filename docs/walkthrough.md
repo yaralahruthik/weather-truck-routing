@@ -9,7 +9,7 @@ A plan for a video of about 8 minutes. The recommendation, the map and the heatm
 | 1:20 | Route A's card, then mile 550 in its checkpoint table | Each checkpoint uses the weather at the truck's arrival time. The wind here is Severe, and the load makes it No Travel. |
 | 2:10 | Drag the slider, switch to **Wind** and back, press play | The shading follows the slider. The circles show the risk when the truck gets there. Everything is drawn in the browser, so dragging needs no requests. |
 | 3:20 | **Edit**, then a load of 30,000 lb | The same miles become Severe. This is the 30,000 lb load rule. Route B still wins. |
-| 4:05 | The **Chicago to Atlanta** demo with the closed scenario (*cut*) | Every route has No Travel miles, so none is recommended. The app shows the least bad one with a warning. |
+| 4:05 | The **Chicago to Atlanta** demo with the closed scenario (*cut*) | Every route has No Travel miles, so none is recommended. The app shows the least bad one, Route C, with a warning. It has the lowest average risk. |
 | 4:35 | A short live trip, such as Philadelphia to Baltimore | Up to three real truck routes from TomTom, and the forecast from Open-Meteo. It takes a few seconds, because TomTom's routes may not be stored. |
 | 5:25 | `features/risk/domain.py` and `features/recommendation/domain.py` | The rules are plain Python. The ranking is one list, and the first difference decides. |
 | 6:15 | `fixtures/risk-cases.json`, `openapi.json` and one generated hook (*cut*) | Both copies of the risk rules pass the same cases. Orval writes the React hooks from Django's description of the API. |

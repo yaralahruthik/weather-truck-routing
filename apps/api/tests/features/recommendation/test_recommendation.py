@@ -109,6 +109,40 @@ def test_when_every_route_has_no_travel_miles_the_best_is_only_least_bad() -> No
     assert result.best_index == 1
 
 
+def blocked(no_travel: float, severe: float, average_risk: float, hours: float = 10) -> RouteRisk:
+    return RouteRisk(
+        assessments=(),
+        miles_by_level={LOW: 300, MODERATE: 0, HIGH: 0, SEVERE: severe, NO_TRAVEL: no_travel},
+        unknown_miles=0,
+        average_risk=average_risk,
+        travel_time=timedelta(hours=hours),
+    )
+
+
+def test_when_every_route_is_blocked_the_lowest_average_risk_is_least_bad() -> None:
+    # A sliver fewer No Travel miles must not hide hundreds of Severe miles.
+    result = recommend(
+        [blocked(87.7, 225, 1.58), blocked(87.8, 150, 1.49), blocked(98, 0, 1.05, hours=12)]
+    )
+    assert result.outcome is Outcome.LEAST_BAD
+    assert result.ranking == (2, 1, 0)
+    assert result.decided_by is Criterion.AVERAGE_RISK
+
+
+def test_when_every_route_is_blocked_time_settles_an_equal_average_risk() -> None:
+    # The difference is only floating-point noise.
+    result = recommend([blocked(10, 0, 0.3, hours=5), blocked(20, 0, 0.1 + 0.2, hours=4)])
+    assert result.best_index == 1
+    assert result.decided_by is Criterion.TRAVEL_TIME
+
+
+def test_one_open_route_wins_even_with_a_higher_average_risk() -> None:
+    result = recommend([blocked(5, 0, 0.1), blocked(0, 300, 1.5), blocked(5, 0, 0.1)])
+    assert result.outcome is Outcome.RECOMMENDED
+    assert result.best_index == 1
+    assert result.decided_by is Criterion.NO_TRAVEL_MILES
+
+
 def test_any_unknown_checkpoint_withholds_the_recommendation() -> None:
     result = recommend([route_risk(LOW, LOW), route_risk(LOW, None)])
     assert result.outcome is Outcome.WITHHELD

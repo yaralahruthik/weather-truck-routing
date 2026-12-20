@@ -129,8 +129,9 @@ class TripRoute(ApiSchema):
 class TripRecommendation(ApiSchema):
     outcome: Outcome = Field(
         description="`recommended`: `bestRouteId` is the Recommended Route. `least_bad`: every "
-        "Route has No Travel miles, so `bestRouteId` is only the Least-Bad Route and needs a "
-        "warning. `withheld`: some weather is Unknown, so there is no best Route."
+        "Route has No Travel miles, so `bestRouteId` is only the Least-Bad Route, chosen by "
+        "average risk and then travel time, and needs a warning. `withheld`: some weather is "
+        "Unknown, so there is no best Route."
     )
     best_route_id: str | None
     ranking: list[str] = Field(description="Route ids, best first. Empty when withheld.")

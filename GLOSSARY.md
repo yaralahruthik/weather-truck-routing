@@ -101,7 +101,7 @@ The best-ranked **Route** of a **Trip** that has no **No Travel** miles. A **Tri
 _Avoid_: Best route, safest route, fastest route
 
 **Least-Bad Route**:
-The best-ranked **Route** of a **Trip** whose **Routes** all have **No Travel** miles. It is shown with a warning and is never a **Recommended Route**.
+The **Route** with the lowest **Average Risk** in a **Trip** whose **Routes** all have **No Travel** miles. The faster one wins if they are equal. It is shown with a warning and is never a **Recommended Route**.
 _Avoid_: Fallback route, recommended route
 
 ### Simulation

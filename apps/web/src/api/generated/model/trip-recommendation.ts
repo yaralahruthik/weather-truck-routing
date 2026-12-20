@@ -9,7 +9,7 @@ import type { Criterion } from './criterion';
 import type { Outcome } from './outcome';
 
 export interface TripRecommendation {
-  /** `recommended`: `bestRouteId` is the Recommended Route. `least_bad`: every Route has No Travel miles, so `bestRouteId` is only the Least-Bad Route and needs a warning. `withheld`: some weather is Unknown, so there is no best Route. */
+  /** `recommended`: `bestRouteId` is the Recommended Route. `least_bad`: every Route has No Travel miles, so `bestRouteId` is only the Least-Bad Route, chosen by average risk and then travel time, and needs a warning. `withheld`: some weather is Unknown, so there is no best Route. */
   outcome: Outcome;
   bestRouteId: string | null;
   /** Route ids, best first. Empty when withheld. */

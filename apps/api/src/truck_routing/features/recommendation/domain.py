@@ -95,19 +95,21 @@ def recommend(routes: Sequence[RouteRisk]) -> Recommendation:
     if any(route.has_unknown for route in routes):
         return Recommendation(Outcome.WITHHELD)
 
+    blocked = all(route.miles_by_level[RiskLevel.NO_TRAVEL] > _NOISE for route in routes)
+    criteria = _CRITERIA_WHEN_BLOCKED if blocked else tuple(Criterion)
+
     ranking: list[int] = []
     decided_by = None
     remaining = list(range(len(routes)))
     while remaining:
-        best, criterion = _best_of(routes, remaining)
+        best, criterion = _best_of(routes, remaining, criteria)
         if not ranking:
             decided_by = criterion
         ranking.append(best)
         remaining.remove(best)
 
-    passable = routes[ranking[0]].miles_by_level[RiskLevel.NO_TRAVEL] <= _NOISE
     return Recommendation(
-        outcome=Outcome.RECOMMENDED if passable else Outcome.LEAST_BAD,
+        outcome=Outcome.LEAST_BAD if blocked else Outcome.RECOMMENDED,
         ranking=tuple(ranking),
         decided_by=decided_by,
     )
@@ -115,6 +117,10 @@ def recommend(routes: Sequence[RouteRisk]) -> Recommendation:
 
 # Differences this small come from floating-point sums, not from the Routes themselves.
 _NOISE = 1e-6
+
+# When no Route is safe to drive, a mile more or less of No Travel says little, and counting it
+# first would hide the danger on the rest of the road.
+_CRITERIA_WHEN_BLOCKED = (Criterion.AVERAGE_RISK, Criterion.TRAVEL_TIME)
 
 
 def _average_risk(route: RouteRisk) -> float:
@@ -131,10 +137,13 @@ _MEASURES: dict[Criterion, Callable[[RouteRisk], float]] = {
 }
 
 
-def _best_of(routes: Sequence[RouteRisk], indexes: list[int]) -> tuple[int, Criterion | None]:
+def _best_of(
+    routes: Sequence[RouteRisk], indexes: list[int], criteria: Sequence[Criterion]
+) -> tuple[int, Criterion | None]:
     """The best Route, and the criterion that eliminated its last rival."""
     contenders = indexes
-    for criterion, measure in _MEASURES.items():
+    for criterion in criteria:
+        measure = _MEASURES[criterion]
         lowest = min(measure(routes[i]) for i in contenders)
         tied = [i for i in contenders if measure(routes[i]) <= lowest + _NOISE]
         if len(tied) == 1 and len(contenders) > 1:

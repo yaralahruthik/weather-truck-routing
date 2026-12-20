@@ -4,7 +4,11 @@ import type { PlannedRoute, Recommendation, TripPlan } from "@/features/trip-pla
 
 import { explain } from "./explain";
 
-function route(milesByLevel: Partial<PlannedRoute["milesByLevel"]>, hours = 10): PlannedRoute {
+function route(
+  milesByLevel: Partial<PlannedRoute["milesByLevel"]>,
+  hours = 10,
+  averageRisk = 0.5,
+): PlannedRoute {
   return {
     miles: 500,
     seconds: hours * 3600,
@@ -13,7 +17,7 @@ function route(milesByLevel: Partial<PlannedRoute["milesByLevel"]>, hours = 10):
     checkpoints: [],
     milesByLevel: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, ...milesByLevel },
     unknownMiles: 0,
-    averageRisk: 0.5,
+    averageRisk,
   };
 }
 
@@ -74,25 +78,68 @@ describe("explain", () => {
 
   it("never tells the driver to take a least-bad route", () => {
     const { title, reason } = explain(
-      plan([route({ 4: 20 }), route({ 4: 50 })], {
+      plan([route({ 4: 20 }, 10, 0.4), route({ 4: 50 }, 10, 0.9)], {
         outcome: "least_bad",
         ranking: [0, 1],
-        decidedBy: "no_travel_miles",
+        decidedBy: "average_risk",
       }),
     );
     expect(title).toBe("Don't travel any of these routes");
-    expect(reason).toContain("Route A is the least bad: it has 20 No Travel miles, against 50");
+    expect(reason).toBe(
+      "Every route has No Travel weather. Route A is the least bad: its average risk is 0.40 out of 4, against 0.90 on Route B. Consider a different departure time.",
+    );
+  });
+
+  it("says why the least-bad route may have more No Travel miles", () => {
+    const { reason } = explain(
+      plan(
+        [
+          route({ 3: 225, 4: 87.7 }, 18, 1.58),
+          route({ 3: 150, 4: 87.8 }, 20, 1.49),
+          route({ 4: 98.4 }, 21, 1.05),
+        ],
+        { outcome: "least_bad", ranking: [2, 1, 0], decidedBy: "average_risk" },
+      ),
+    );
+    expect(reason).toContain(
+      "Route C is the least bad: its average risk is 1.05 out of 4, against 1.49 on Route B. It has 98 No Travel miles, against 88 on Route A, but is less dangerous overall.",
+    );
+  });
+
+  it("says that time decided between equally risky blocked routes", () => {
+    const { reason } = explain(
+      plan([route({ 4: 20 }, 10), route({ 4: 20 }, 12)], {
+        outcome: "least_bad",
+        ranking: [0, 1],
+        decidedBy: "travel_time",
+      }),
+    );
+    expect(reason).toContain("its average risk is the same as on Route B, and it is 2 h faster.");
+  });
+
+  it.each([
+    [1.051, 1.0542, "1.051 out of 4, against 1.054"],
+    [1.05, 1.05, "very slightly lower than on Route B"],
+  ])("never shows two average risks as equal when they decided: %d, %d", (ours, theirs, text) => {
+    const { reason } = explain(
+      plan([route({}, 10, ours), route({}, 10, theirs)], {
+        outcome: "recommended",
+        ranking: [0, 1],
+        decidedBy: "average_risk",
+      }),
+    );
+    expect(reason).toContain(text);
   });
 
   it("shows a decimal when two distances would round to the same number", () => {
     const { reason } = explain(
-      plan([route({ 4: 87.6 }), route({ 4: 88.1 })], {
-        outcome: "least_bad",
+      plan([route({ 3: 87.6 }), route({ 3: 88.1 })], {
+        outcome: "recommended",
         ranking: [0, 1],
-        decidedBy: "no_travel_miles",
+        decidedBy: "severe_miles",
       }),
     );
-    expect(reason).toContain("it has 87.6 No Travel miles, against 88.1 on Route B");
+    expect(reason).toContain("It has 87.6 Severe miles, against 88.1 on Route B");
   });
 
   it("withholds when weather is missing", () => {

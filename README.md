@@ -40,7 +40,7 @@ Each checkpoint's level covers the road halfway to its neighbours, so every mile
 4. lowest average risk, where Low is 0 and No Travel is 4, weighted by miles
 5. shortest travel time
 
-If every route has No Travel miles, the app recommends none. It shows the least bad route with a warning. If any weather is missing, it makes no recommendation.
+If every route has No Travel miles, the app recommends none. It shows the least bad route with a warning: the one with the lowest average risk, then the shortest time. The usual order is not used there, because a fraction of a No Travel mile could then hide hundreds of Severe miles. If any weather is missing, it makes no recommendation.
 
 ### How we read the brief
 
@@ -149,7 +149,7 @@ Simulation never starts by itself. A banner that cannot be dismissed marks it, a
 ## Known limits
 
 - **The last gap is shorter.** Checkpoints are exactly 10, 25 or 50 miles apart, as the brief says, so the rest of the road is left for the last gap. Routes of different lengths therefore have slightly different groups of miles, which can decide a close comparison.
-- **The ranking is strict.** One mile of Severe weather outweighs hours of extra driving, because that is the brief's order.
+- **The ranking is strict.** One mile of Severe weather outweighs hours of extra driving, because that is the brief's order. This does not apply when every route has No Travel miles.
 - **The forecast is sampled.** Nearby checkpoints share a forecast, on a grid of 0.1 degrees (about 7 miles) that gets coarser on long trips. A storm smaller than the spacing can be missed.
 - **Arrival times between TomTom's time marks are estimated** by distance. Marks can be many miles apart on long trips.
 - **Trips** must stay in the 48 connected states, leave within 12 days and take at most 71 hours of driving.

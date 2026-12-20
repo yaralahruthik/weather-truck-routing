@@ -97,15 +97,17 @@ def test_geometry_is_not_read_until_it_is_needed() -> None:
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def simulate(trip: DemoTrip, scenario: Scenario, load: float = 20_000) -> list[RouteRisk]:
-    """The risk of each Demo Route, with Checkpoints every 25 miles."""
+def simulate(
+    trip: DemoTrip, scenario: Scenario, load: float = 20_000, spacing: int = 25
+) -> list[RouteRisk]:
+    """The risk of each Demo Route."""
     origin, destination = trip.origin, trip.destination
     weather = SimulatedWeather(
         scenario, (origin.lat, origin.lon), (destination.lat, destination.lon), DEPARTURE
     )
     risks = []
     for route in demo_routes(trip):
-        checkpoints = place_checkpoints(route, 25, DEPARTURE)
+        checkpoints = place_checkpoints(route, spacing, DEPARTURE)
         risks.append(
             assess_route(checkpoints, [weather.at(c.lat, c.lon, c.eta) for c in checkpoints], load)
         )
@@ -163,10 +165,12 @@ def test_heavy_snow_shows_every_level_and_recommends_the_slowest_route(trip: Dem
     assert recommendation.ranking == (2, 1, 0)
 
 
-@pytest.mark.parametrize(("trip", "best"), [(DENVER_CHICAGO, 0), (CHICAGO_ATLANTA, 1)])
-def test_closed_blocks_every_route_so_one_is_only_least_bad(trip: DemoTrip, best: int) -> None:
-    risks = simulate(trip, Scenario.CLOSED)
+@each_trip
+@pytest.mark.parametrize("spacing", [10, 25, 50])
+def test_closed_blocks_every_route_so_one_is_only_least_bad(trip: DemoTrip, spacing: int) -> None:
+    risks = simulate(trip, Scenario.CLOSED, load=32_000, spacing=spacing)
     assert all(risk.miles_by_level[NO_TRAVEL] >= 25 for risk in risks)
     recommendation = recommend(risks)
     assert recommendation.outcome is Outcome.LEAST_BAD
-    assert recommendation.best_index == best
+    # Whatever the spacing, so that the choice does not hang on where Checkpoints fall.
+    assert recommendation.best_index == 2

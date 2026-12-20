@@ -4,4 +4,6 @@ The brief ranks Routes by fewest Severe miles, then High miles, then Average Ris
 
 ## Consequences
 
-When every Route has No Travel miles, we recommend none of them. The best-ranked one is shown as the Least-Bad Route, with a warning.
+When every Route has No Travel miles, we recommend none of them. One is still shown as the Least-Bad Route, with a warning.
+
+The Least-Bad Route is the one with the lowest Average Risk, then the shortest travel time. The usual order does not work here: its first measure is No Travel miles, so a difference of 0.1 miles, far less than the gap between Checkpoints, could choose a Route with hundreds of Severe miles over one with none. The brief does not cover this case. As a result, the Least-Bad Route may have a few more No Travel miles than another, and the app says so when it does.
