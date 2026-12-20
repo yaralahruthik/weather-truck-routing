@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "sortImports": true,
+  "ignorePatterns": [
+    "**/dist",
+    "**/*.gen.ts",
+    "apps/web/src/api/generated",
+    "apps/web/src/components/ui",
+    "apps/api",
+    ".agents",
+    ".claude",
+    "pnpm-lock.yaml",
+    "**/*.md"
+  ]
+}
