@@ -3,21 +3,27 @@ from itertools import pairwise
 
 import pytest
 
-from truck_routing.polyline import decode, essential_points, miles_between
+from truck_routing.polyline import decode, essential_points, miles_along, miles_between
 
 
 def test_decodes_the_published_example() -> None:
-    points = list(decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5))
-    assert points == [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]
+    lats, lons = decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5)
+    assert (lats, lons) == ([38.5, 40.7, 43.252], [-120.2, -120.95, -126.453])
 
 
 def test_uses_the_given_precision() -> None:
-    assert next(decode("_p~iF~ps|U", 6)) == (3.85, -12.02)
+    assert decode("_p~iF~ps|U", 6) == ([3.85], [-12.02])
 
 
 def test_a_degree_of_latitude_is_about_69_miles() -> None:
     assert miles_between(40, -90, 41, -90) == pytest.approx(69.1, abs=0.1)
     assert miles_between(60, -90, 60, -89) == pytest.approx(69.1 / 2, abs=0.1)
+
+
+def test_miles_along_adds_up_the_steps() -> None:
+    along = miles_along([40, 41, 41], [-90, -90, -89])
+    assert along[:2] == [0, pytest.approx(miles_between(40, -90, 41, -90))]
+    assert along[2] - along[1] == pytest.approx(miles_between(41, -90, 41, -89))
 
 
 def test_a_straight_line_keeps_only_its_ends_and_the_points_asked_for() -> None:

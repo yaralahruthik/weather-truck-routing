@@ -1,16 +1,15 @@
 """Truck routes from TomTom's Routing API, version 1. Nothing here may be stored: see ADR 0002."""
 
 import math
-from array import array
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from itertools import pairwise
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
 from truck_routing.distinct import MAX_ROUTES, distinct_routes
-from truck_routing.polyline import decode, essential_points, miles_between
+from truck_routing.polyline import decode, essential_points, miles_along, miles_between
 from truck_routing.providers import Failure, NoRouteError, ProviderError
 from truck_routing.providers.http import Params, get, json_body
 from truck_routing.route import Route, RoutePoint
@@ -20,7 +19,10 @@ URL = "https://api.tomtom.com/routing/1/calculateRoute/{places}/json"
 
 SPEED_CAP_MPH = 65
 _SPEED_CAP_KMH = 105
-_ALTERNATIVES = 5
+# Short trips need more candidates to find three distinct Routes. On a coast-to-coast trip, five
+# alternatives took over 30 seconds, and two are enough.
+_LONG_TRIP_MILES = 400
+_ALTERNATIVES, _ALTERNATIVES_LONG_TRIP = 5, 2
 _TIMEOUT_SECONDS = 30
 _KG_PER_LB = 0.45359237
 _MILES_PER_METRE = 1 / 1609.344
@@ -54,8 +56,10 @@ class TomTom:
 
         Two Routes, or one, is a valid answer: some Trips have no more real choices.
         """
+        is_long = miles_between(*origin, *destination) > _LONG_TRIP_MILES
+        alternatives = _ALTERNATIVES_LONG_TRIP if is_long else _ALTERNATIVES
         routes = distinct_routes(
-            await self._request([origin, destination], departure, gross_weight_lb, _ALTERNATIVES)
+            await self._request([origin, destination], departure, gross_weight_lb, alternatives)
         )
         for side in (1, -1):
             if len(routes) == MAX_ROUTES:
@@ -121,32 +125,47 @@ def parse_route(route: dict[str, Any]) -> Route:
     TomTom gives exact distance and time at only some points, often miles apart. Between two of
     those, each point gets its share by distance along the road.
     """
-    lats, lons = array("d"), array("d")
+    lats: list[float] = []
+    lons: list[float] = []
     for leg in route["legs"]:
         # Neighbouring legs repeat the point where they meet. The indexes below count both.
-        for lat, lon in decode(leg["encodedPolyline"], leg["encodedPolylinePrecision"]):
-            lats.append(lat)
-            lons.append(lon)
+        leg_lats, leg_lons = decode(leg["encodedPolyline"], leg["encodedPolylinePrecision"])
+        lats += leg_lats
+        lons += leg_lons
 
-    miles, seconds = array("d", [0.0]) * len(lats), array("d", [0.0]) * len(lats)
     marks = _progress(route, len(lats))
-    for (first, miles_a, seconds_a), (last, miles_b, seconds_b) in pairwise(marks):
-        along = [0.0]
-        for i in range(first, last):
-            along.append(along[-1] + miles_between(lats[i], lons[i], lats[i + 1], lons[i + 1]))
+    kept = essential_points(lats, lons, {mark.point for mark in marks}, _TOLERANCE_MILES)
+    along = miles_along(lats, lons)
+    points = [RoutePoint(lats[0], lons[0], 0.0, 0.0)]
+    remaining = iter(kept[1:])
+    for a, b in pairwise(marks):
         # Two marks can sit on one repeated point.
-        length = along[-1] or 1.0
-        for i, distance in enumerate(along, start=first):
-            miles[i] = miles_a + (miles_b - miles_a) * distance / length
-            seconds[i] = seconds_a + (seconds_b - seconds_a) * distance / length
-        miles[last], seconds[last] = miles_b, seconds_b
+        length = along[b.point] - along[a.point] or 1.0
+        for index in remaining:
+            share = (along[index] - along[a.point]) / length
+            points.append(
+                RoutePoint(
+                    lats[index],
+                    lons[index],
+                    b.miles if index == b.point else a.miles + (b.miles - a.miles) * share,
+                    b.seconds if index == b.point else a.seconds + (b.seconds - a.seconds) * share,
+                )
+            )
+            if index == b.point:
+                break
+    return Route(tuple(points))
 
-    kept = essential_points(lats, lons, {index for index, _, _ in marks}, _TOLERANCE_MILES)
-    return Route(tuple(RoutePoint(lats[i], lons[i], miles[i], seconds[i]) for i in kept))
+
+class _Mark(NamedTuple):
+    """A point where TomTom states the distance and time from the origin."""
+
+    point: int
+    miles: float
+    seconds: float
 
 
-def _progress(route: dict[str, Any], point_count: int) -> list[tuple[int, float, float]]:
-    """Point index, miles and seconds where TomTom states them, from first point to last."""
+def _progress(route: dict[str, Any], point_count: int) -> list[_Mark]:
+    """The marks from the first point to the last."""
     summary = route["summary"]
     marks = {
         0: (0.0, 0.0),
@@ -161,7 +180,7 @@ def _progress(route: dict[str, Any], point_count: int) -> list[tuple[int, float,
                 entry["distanceInMeters"] * _MILES_PER_METRE,
                 float(entry["travelTimeInSeconds"]),
             )
-    return [(index, *marks[index]) for index in sorted(marks)]
+    return [_Mark(index, *marks[index]) for index in sorted(marks)]
 
 
 def _detour(origin: Position, destination: Position, side: int) -> str:

@@ -3,9 +3,9 @@
 from enum import IntEnum, StrEnum
 from typing import Annotated, Self
 
-from ninja import Schema
 from pydantic import (
     AwareDatetime,
+    BaseModel,
     ConfigDict,
     Field,
     NaiveDatetime,
@@ -23,7 +23,9 @@ from truck_routing.time_zones import is_in_bounds, is_in_lower_48
 MAX_LOAD_LB = 45_000
 
 
-class ApiSchema(Schema):
+class ApiSchema(BaseModel):
+    """Not Ninja's Schema, whose support for Django objects makes large plans slow to build."""
+
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 

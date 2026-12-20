@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from truck_routing.route import Route
 
-MAX_CHECKPOINT_PLACES = 250
+MAX_CHECKPOINT_PLACES = 350
 MAX_CORRIDOR_PLACES = 120
 CORRIDOR_MILES = 25
 

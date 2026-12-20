@@ -1,30 +1,48 @@
 """Decode a route's shape and keep only the points that matter."""
 
 import math
-from collections.abc import Iterator, Sequence
+import re
+from collections.abc import Sequence
+from itertools import accumulate
+from operator import mul, sub
 
 _MILES_PER_DEGREE = 3958.8 * math.pi / 180
 
 
-def decode(encoded: str, precision: int) -> Iterator[tuple[float, float]]:
-    """Latitudes and longitudes from the encoded polyline format."""
+def decode(encoded: str, precision: int) -> tuple[list[float], list[float]]:
+    """Latitudes and longitudes from the encoded polyline format.
+
+    A long route has tens of thousands of points, and Python runs slowly on Workers, so this and
+    `miles_along` leave the looping to built-in functions.
+    """
     scale = 10.0**precision
-    lat = lon = 0
-    is_lat = True
-    value = shift = 0
-    for character in encoded:
-        chunk = ord(character) - 63
-        value |= (chunk & 0x1F) << shift
-        shift += 5
-        if chunk < 0x20:
-            delta = ~(value >> 1) if value & 1 else value >> 1
-            if is_lat:
-                lat += delta
-            else:
-                lon += delta
-                yield lat / scale, lon / scale
-            is_lat = not is_lat
-            value = shift = 0
+    deltas = list(map(_Deltas().__getitem__, _NUMBER.findall(encoded)))
+    lats, lons = accumulate(deltas[::2]), accumulate(deltas[1::2])
+    return [lat / scale for lat in lats], [lon / scale for lon in lons]
+
+
+# Each number ends with the first character whose continuation bit is off.
+_NUMBER = re.compile(r"[_-~]*[?-^]")
+
+
+class _Deltas(dict[str, int]):
+    """Decodes each different number once: most are small steps that repeat."""
+
+    def __missing__(self, text: str) -> int:
+        value = 0
+        for character in reversed(text):
+            value = value << 5 | (ord(character) - 63) & 0x1F
+        self[text] = delta = ~(value >> 1) if value & 1 else value >> 1
+        return delta
+
+
+def miles_along(lats: Sequence[float], lons: Sequence[float]) -> list[float]:
+    """Distance along the line to each point, starting at 0."""
+    scales = map(math.cos, map(math.radians, lats))
+    norths = map(sub, lats[1:], lats, strict=False)
+    easts = map(mul, map(sub, lons[1:], lons, strict=False), scales, strict=False)
+    steps = map(_MILES_PER_DEGREE.__mul__, map(math.hypot, norths, easts, strict=False))
+    return list(accumulate(steps, initial=0.0))
 
 
 def miles_between(lat_a: float, lon_a: float, lat_b: float, lon_b: float) -> float:
@@ -43,7 +61,10 @@ def essential_points(
     range of directions that still passes near all the points since, and keeps the last point
     that fits.
     """
+    cos, radians, hypot, atan2 = math.cos, math.radians, math.hypot, math.atan2
+    tolerance = tolerance_miles / _MILES_PER_DEGREE
     last = len(lats) - 1
+    lon_scale = cos(radians(lats[0]))
     kept = [0]
     anchor = 0
     heading: float | None = None
@@ -51,27 +72,33 @@ def essential_points(
     index = 1
     while index <= last:
         north = lats[index] - lats[anchor]
-        east = (lons[index] - lons[anchor]) * math.cos(math.radians(lats[anchor]))
-        distance = _MILES_PER_DEGREE * math.hypot(north, east)
-        if distance > tolerance_miles:
-            direction = math.atan2(north, east)
-            slack = math.asin(tolerance_miles / distance)
+        east = (lons[index] - lons[anchor]) * lon_scale
+        distance = hypot(north, east)
+        if distance > tolerance:
+            direction = atan2(north, east)
+            slack = tolerance / distance
             if heading is None:
                 heading, low, high, reach = direction, -slack, slack, distance
             else:
                 turn = math.remainder(direction - heading, math.tau)
-                doubles_back = distance < reach - tolerance_miles
+                doubles_back = distance < reach - tolerance
                 if doubles_back or not low <= turn <= high:
                     # A straight line can no longer follow the road, so bend at the last point.
                     anchor = index - 1
                     kept.append(anchor)
                     heading = None
                     continue
-                low, high = max(low, turn - slack), min(high, turn + slack)
-                reach = max(reach, distance)
+                # Comparing is faster than calling min and max, and this runs for every point.
+                if turn - slack > low:
+                    low = turn - slack
+                if turn + slack < high:
+                    high = turn + slack
+                if distance > reach:
+                    reach = distance
         if index in keep or index == last:
             anchor = index
             kept.append(anchor)
+            lon_scale = cos(radians(lats[anchor]))
             heading = None
         index += 1
     return kept

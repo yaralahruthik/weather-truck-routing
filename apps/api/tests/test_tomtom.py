@@ -24,10 +24,14 @@ SOUTH = tomtom_route(arc(A, B, -0.2), 410_000, 14_000)
 NEAR_COPY = tomtom_route(arc(A, B, 0.0005), 360_500, 12_100)
 
 
-def plan(handler: Handler, departure: datetime = DEPARTURE) -> tuple[Route, ...]:
+def plan(
+    handler: Handler, departure: datetime = DEPARTURE, destination: tuple[float, float] = B
+) -> tuple[Route, ...]:
     async def run() -> tuple[Route, ...]:
         async with new_client(httpx.MockTransport(handler)) as client:
-            return await TomTom(client, SECRET, lambda: NOW).routes(A, B, departure, 80_000)
+            return await TomTom(client, SECRET, lambda: NOW).routes(
+                A, destination, departure, 80_000
+            )
 
     return asyncio.run(run())
 
@@ -61,6 +65,12 @@ def test_asks_for_a_loaded_truck_at_the_origins_local_time() -> None:
     assert query["departAt"] == "2026-12-21T08:00:00-06:00"
     assert query.get_list("avoid") == ["ferries", "borderCrossings"]
     assert query.get_list("extendedRouteRepresentation") == ["travelTime", "distance"]
+
+
+def test_a_long_trip_asks_for_fewer_alternatives_to_avoid_a_timeout() -> None:
+    handler, seen = answers([STRAIGHT, NORTH, SOUTH])
+    plan(handler, destination=(34.05, -118.24))
+    assert seen[0].url.params["maxAlternatives"] == "2"
 
 
 def test_a_departure_that_is_now_or_just_past_is_left_out() -> None:
