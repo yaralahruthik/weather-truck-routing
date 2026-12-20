@@ -1,0 +1,1642 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Weather-Aware Truck Routing",
+    "version": "1.0.0",
+    "description": "Compares truck routes for one trip by the weather the truck would meet."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Get Health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "description": "Whether the API is running. It does not check the outside services.",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/places": {
+      "get": {
+        "operationId": "suggestPlaces",
+        "summary": "Suggest Places",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "examples": [
+                "denv"
+              ],
+              "maxLength": 120,
+              "minLength": 3,
+              "title": "Text",
+              "type": "string"
+            },
+            "required": true,
+            "examples": {
+              "example0": {
+                "value": "denv"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceSuggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Suggest places in the 48 connected US states whose name or address starts like the text.",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/simulation": {
+      "get": {
+        "operationId": "getSimulationOptions",
+        "summary": "Get Simulation Options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOptions"
+                }
+              }
+            }
+          }
+        },
+        "description": "List the demo trips and the weather scenarios.",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/trip-plan": {
+      "get": {
+        "operationId": "getTripPlan",
+        "summary": "Get Trip Plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "originLat",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Originlat"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "originLon",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Originlon"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "destinationLat",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destinationlat"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "destinationLon",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destinationlon"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "scenario",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Scenario"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Use this Simulated Weather. Leave out for the live forecast."
+            },
+            "required": false,
+            "description": "Use this Simulated Weather. Leave out for the live forecast."
+          },
+          {
+            "in": "query",
+            "name": "demoTrip",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DemoTripId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Use this trip's Demo Routes and ignore the coordinates. Needs `scenario`."
+            },
+            "required": false,
+            "description": "Use this trip's Demo Routes and ignore the coordinates. Needs `scenario`."
+          },
+          {
+            "in": "query",
+            "name": "departure",
+            "schema": {
+              "description": "Date and time on the clock at the origin, without an offset.",
+              "examples": [
+                "2026-12-23T08:00"
+              ],
+              "title": "Departure",
+              "type": "string"
+            },
+            "required": true,
+            "description": "Date and time on the clock at the origin, without an offset.",
+            "examples": {
+              "example0": {
+                "value": "2026-12-23T08:00"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "loadWeightLb",
+            "schema": {
+              "description": "Cargo only, not the truck.",
+              "examples": [
+                32000
+              ],
+              "maximum": 45000,
+              "minimum": 0,
+              "title": "Loadweightlb",
+              "type": "number"
+            },
+            "required": true,
+            "description": "Cargo only, not the truck.",
+            "examples": {
+              "example0": {
+                "value": 32000
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "spacingMiles",
+            "schema": {
+              "allOf": [
+                {
+                  "enum": [
+                    10,
+                    25,
+                    50
+                  ],
+                  "title": "SpacingMiles",
+                  "type": "integer"
+                }
+              ],
+              "default": 25,
+              "description": "Miles between Checkpoints."
+            },
+            "required": false,
+            "description": "Miles between Checkpoints."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Plan a trip: Routes, Checkpoints with weather and risk, and a recommendation.\n\nA live plan asks TomTom for Routes every time, which can take several seconds. Missing\nweather is not an error: those Checkpoints are Unknown and the recommendation is withheld.",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/corridor-weather": {
+      "get": {
+        "operationId": "getCorridorWeather",
+        "summary": "Get Corridor Weather",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "originLat",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Originlat"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "originLon",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Originlon"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "destinationLat",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destinationlat"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "destinationLon",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destinationlon"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "scenario",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Scenario"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Use this Simulated Weather. Leave out for the live forecast."
+            },
+            "required": false,
+            "description": "Use this Simulated Weather. Leave out for the live forecast."
+          },
+          {
+            "in": "query",
+            "name": "points",
+            "schema": {
+              "description": "`corridorPoints` from the trip plan: `lat,lon` pairs joined by `;`.",
+              "examples": [
+                "41.9,-87.6;41.7,-88.1"
+              ],
+              "maxLength": 1440,
+              "title": "Points",
+              "type": "string"
+            },
+            "required": true,
+            "description": "`corridorPoints` from the trip plan: `lat,lon` pairs joined by `;`.",
+            "examples": {
+              "example0": {
+                "value": "41.9,-87.6;41.7,-88.1"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "departure",
+            "schema": {
+              "description": "`departure` from the trip plan, which is in UTC.",
+              "examples": [
+                "2026-12-23T14:00:00Z"
+              ],
+              "format": "date-time",
+              "title": "Departure",
+              "type": "string"
+            },
+            "required": true,
+            "description": "`departure` from the trip plan, which is in UTC.",
+            "examples": {
+              "example0": {
+                "value": "2026-12-23T14:00:00Z"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorWeather"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hourly weather around the Routes for the 48 hours after departure.",
+        "tags": [
+          "trips"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "PlacesQuery": {
+        "properties": {
+          "text": {
+            "examples": [
+              "denv"
+            ],
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PlacesQuery",
+        "type": "object"
+      },
+      "PlaceSuggestion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Denver, CO"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "timeZone": {
+            "description": "IANA name.",
+            "examples": [
+              "America/Denver"
+            ],
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "lat",
+          "lon",
+          "timeZone"
+        ],
+        "title": "PlaceSuggestion",
+        "type": "object"
+      },
+      "PlaceSuggestions": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSuggestion"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "title": "PlaceSuggestions",
+        "type": "object"
+      },
+      "ApiError": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "description": "A sentence that can be shown to the driver.",
+            "title": "Message",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Filled only for `invalid_input`.",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "fields"
+        ],
+        "title": "ApiError",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "invalid_input",
+          "no_route",
+          "trip_too_long",
+          "too_many_requests",
+          "provider_quota",
+          "provider_timeout",
+          "provider_unavailable",
+          "internal"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "FieldError": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The query parameter at fault, if it is just one.",
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
+      "DemoTripId": {
+        "enum": [
+          "denver-chicago",
+          "chicago-atlanta"
+        ],
+        "title": "DemoTripId",
+        "type": "string"
+      },
+      "DemoTripOption": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DemoTripId"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlaceSuggestion"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlaceSuggestion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "destination"
+        ],
+        "title": "DemoTripOption",
+        "type": "object"
+      },
+      "Scenario": {
+        "enum": [
+          "calm",
+          "crosswind",
+          "heavy-snow",
+          "closed"
+        ],
+        "title": "Scenario",
+        "type": "string"
+      },
+      "ScenarioOption": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "title": "ScenarioOption",
+        "type": "object"
+      },
+      "SimulationOptions": {
+        "properties": {
+          "demoTrips": {
+            "items": {
+              "$ref": "#/components/schemas/DemoTripOption"
+            },
+            "title": "Demotrips",
+            "type": "array"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioOption"
+            },
+            "title": "Scenarios",
+            "type": "array"
+          }
+        },
+        "required": [
+          "demoTrips",
+          "scenarios"
+        ],
+        "title": "SimulationOptions",
+        "type": "object"
+      },
+      "PlanQuery": {
+        "description": "Give the four coordinates for live Routes, or `demoTrip` with `scenario` for a demo.",
+        "properties": {
+          "originLat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originlat"
+          },
+          "originLon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originlon"
+          },
+          "destinationLat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinationlat"
+          },
+          "destinationLon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinationlon"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Use this Simulated Weather. Leave out for the live forecast."
+          },
+          "demoTrip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoTripId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Use this trip's Demo Routes and ignore the coordinates. Needs `scenario`."
+          },
+          "departure": {
+            "description": "Date and time on the clock at the origin, without an offset.",
+            "examples": [
+              "2026-12-23T08:00"
+            ],
+            "title": "Departure",
+            "type": "string"
+          },
+          "loadWeightLb": {
+            "description": "Cargo only, not the truck.",
+            "examples": [
+              32000
+            ],
+            "maximum": 45000,
+            "minimum": 0,
+            "title": "Loadweightlb",
+            "type": "number"
+          },
+          "spacingMiles": {
+            "allOf": [
+              {
+                "enum": [
+                  10,
+                  25,
+                  50
+                ],
+                "title": "SpacingMiles",
+                "type": "integer"
+              }
+            ],
+            "default": 25,
+            "description": "Miles between Checkpoints."
+          }
+        },
+        "required": [
+          "departure",
+          "loadWeightLb"
+        ],
+        "title": "PlanQuery",
+        "type": "object"
+      },
+      "SpacingMiles": {
+        "enum": [
+          10,
+          25,
+          50
+        ],
+        "title": "SpacingMiles",
+        "type": "integer"
+      },
+      "Assumptions": {
+        "description": "Shown to the driver, because the ETAs and the weather depend on them.",
+        "properties": {
+          "grossWeightLb": {
+            "description": "Load weight plus the empty truck.",
+            "title": "Grossweightlb",
+            "type": "number"
+          },
+          "emptyTruckWeightLb": {
+            "title": "Emptytruckweightlb",
+            "type": "number"
+          },
+          "speedMph": {
+            "description": "Live Routes: the truck's top speed. Demo Routes: its constant speed.",
+            "title": "Speedmph",
+            "type": "number"
+          },
+          "restBreaksIncluded": {
+            "title": "Restbreaksincluded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "grossWeightLb",
+          "emptyTruckWeightLb",
+          "speedMph",
+          "restBreaksIncluded"
+        ],
+        "title": "Assumptions",
+        "type": "object"
+      },
+      "CheckpointWeather": {
+        "properties": {
+          "windMph": {
+            "description": "Sustained wind.",
+            "title": "Windmph",
+            "type": "number"
+          },
+          "gustMph": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For information. It does not affect the risk.",
+            "title": "Gustmph"
+          },
+          "rainInPerHr": {
+            "title": "Raininperhr",
+            "type": "number"
+          },
+          "snowInPerHr": {
+            "description": "Depth of new snow.",
+            "title": "Snowinperhr",
+            "type": "number"
+          }
+        },
+        "required": [
+          "windMph",
+          "gustMph",
+          "rainInPerHr",
+          "snowInPerHr"
+        ],
+        "title": "CheckpointWeather",
+        "type": "object"
+      },
+      "Condition": {
+        "enum": [
+          "wind",
+          "rain",
+          "snow"
+        ],
+        "title": "Condition",
+        "type": "string"
+      },
+      "Criterion": {
+        "description": "What the ranking compares, in order of importance.",
+        "enum": [
+          "no_travel_miles",
+          "severe_miles",
+          "high_miles",
+          "average_risk",
+          "travel_time"
+        ],
+        "title": "Criterion",
+        "type": "string"
+      },
+      "MilesByLevel": {
+        "properties": {
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "moderate": {
+            "title": "Moderate",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "severe": {
+            "title": "Severe",
+            "type": "number"
+          },
+          "noTravel": {
+            "title": "Notravel",
+            "type": "number"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "moderate",
+          "high",
+          "severe",
+          "noTravel",
+          "unknown"
+        ],
+        "title": "MilesByLevel",
+        "type": "object"
+      },
+      "Outcome": {
+        "enum": [
+          "recommended",
+          "least_bad",
+          "withheld"
+        ],
+        "title": "Outcome",
+        "type": "string"
+      },
+      "RiskLevelName": {
+        "enum": [
+          "low",
+          "moderate",
+          "high",
+          "severe",
+          "no_travel"
+        ],
+        "title": "RiskLevelName",
+        "type": "string"
+      },
+      "RouteSourceName": {
+        "enum": [
+          "live",
+          "demo"
+        ],
+        "title": "RouteSourceName",
+        "type": "string"
+      },
+      "Sources": {
+        "description": "Where the answer came from. Always show it when either source is not live.",
+        "properties": {
+          "routeSource": {
+            "$ref": "#/components/schemas/RouteSourceName"
+          },
+          "weatherSource": {
+            "$ref": "#/components/schemas/WeatherSourceName"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the weather is live."
+          }
+        },
+        "required": [
+          "routeSource",
+          "weatherSource",
+          "scenario"
+        ],
+        "title": "Sources",
+        "type": "object"
+      },
+      "TripCheckpoint": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "milesFromStart": {
+            "title": "Milesfromstart",
+            "type": "number"
+          },
+          "eta": {
+            "description": "In UTC.",
+            "format": "date-time",
+            "title": "Eta",
+            "type": "string"
+          },
+          "timeZone": {
+            "description": "IANA name, for showing the ETA in local time.",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "checkpointMiles": {
+            "description": "Miles of the Route that take this risk level.",
+            "title": "Checkpointmiles",
+            "type": "number"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointWeather"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when unavailable."
+          },
+          "riskLevel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskLevelName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means Unknown."
+          },
+          "causes": {
+            "description": "Every condition at the worst level. Empty for Low and Unknown.",
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "title": "Causes",
+            "type": "array"
+          },
+          "loadRuleApplied": {
+            "description": "True when the load weight raised the risk level of the wind.",
+            "title": "Loadruleapplied",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "milesFromStart",
+          "eta",
+          "timeZone",
+          "checkpointMiles",
+          "weather",
+          "riskLevel",
+          "causes",
+          "loadRuleApplied"
+        ],
+        "title": "TripCheckpoint",
+        "type": "object"
+      },
+      "TripPlan": {
+        "properties": {
+          "sources": {
+            "$ref": "#/components/schemas/Sources"
+          },
+          "originLat": {
+            "title": "Originlat",
+            "type": "number"
+          },
+          "originLon": {
+            "title": "Originlon",
+            "type": "number"
+          },
+          "destinationLat": {
+            "title": "Destinationlat",
+            "type": "number"
+          },
+          "destinationLon": {
+            "title": "Destinationlon",
+            "type": "number"
+          },
+          "departure": {
+            "description": "In UTC.",
+            "format": "date-time",
+            "title": "Departure",
+            "type": "string"
+          },
+          "departureTimeZone": {
+            "description": "IANA name at the origin.",
+            "title": "Departuretimezone",
+            "type": "string"
+          },
+          "arrivalTimeZone": {
+            "description": "IANA name at the destination.",
+            "title": "Arrivaltimezone",
+            "type": "string"
+          },
+          "routes": {
+            "description": "One to three, fastest first.",
+            "items": {
+              "$ref": "#/components/schemas/TripRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/TripRecommendation"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "corridorPoints": {
+            "description": "Pass this unchanged as `points` to the corridor weather request.",
+            "title": "Corridorpoints",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "originLat",
+          "originLon",
+          "destinationLat",
+          "destinationLon",
+          "departure",
+          "departureTimeZone",
+          "arrivalTimeZone",
+          "routes",
+          "recommendation",
+          "assumptions",
+          "corridorPoints"
+        ],
+        "title": "TripPlan",
+        "type": "object"
+      },
+      "TripRecommendation": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "`recommended`: `bestRouteId` is the Recommended Route. `least_bad`: every Route has No Travel miles, so `bestRouteId` is only the Least-Bad Route and needs a warning. `withheld`: some weather is Unknown, so there is no best Route."
+          },
+          "bestRouteId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bestrouteid"
+          },
+          "ranking": {
+            "description": "Route ids, best first. Empty when withheld.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ranking",
+            "type": "array"
+          },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Criterion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first measure on which the best Route beat the next one. Null when withheld, tied, or there is only one Route."
+          }
+        },
+        "required": [
+          "outcome",
+          "bestRouteId",
+          "ranking",
+          "decidedBy"
+        ],
+        "title": "TripRecommendation",
+        "type": "object"
+      },
+      "TripRoute": {
+        "properties": {
+          "id": {
+            "description": "Unique in this plan only.",
+            "examples": [
+              "route-1"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "miles": {
+            "title": "Miles",
+            "type": "number"
+          },
+          "travelSeconds": {
+            "description": "Continuous driving, with no rest breaks.",
+            "title": "Travelseconds",
+            "type": "integer"
+          },
+          "arrival": {
+            "description": "In UTC.",
+            "format": "date-time",
+            "title": "Arrival",
+            "type": "string"
+          },
+          "averageRisk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From 0 (all Low) to 4 (all No Travel), weighted by miles. Null when any Checkpoint is Unknown.",
+            "title": "Averagerisk"
+          },
+          "milesByLevel": {
+            "$ref": "#/components/schemas/MilesByLevel"
+          },
+          "geometry": {
+            "description": "Pairs of longitude and latitude, as in a GeoJSON LineString.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Geometry",
+            "type": "array"
+          },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/TripCheckpoint"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "miles",
+          "travelSeconds",
+          "arrival",
+          "averageRisk",
+          "milesByLevel",
+          "geometry",
+          "checkpoints"
+        ],
+        "title": "TripRoute",
+        "type": "object"
+      },
+      "WeatherSourceName": {
+        "enum": [
+          "live",
+          "simulated"
+        ],
+        "title": "WeatherSourceName",
+        "type": "string"
+      },
+      "CorridorQuery": {
+        "description": "With `scenario`, also give the trip's coordinates: the simulated storms depend on them.",
+        "properties": {
+          "originLat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originlat"
+          },
+          "originLon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originlon"
+          },
+          "destinationLat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinationlat"
+          },
+          "destinationLon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinationlon"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Use this Simulated Weather. Leave out for the live forecast."
+          },
+          "points": {
+            "description": "`corridorPoints` from the trip plan: `lat,lon` pairs joined by `;`.",
+            "examples": [
+              "41.9,-87.6;41.7,-88.1"
+            ],
+            "maxLength": 1440,
+            "title": "Points",
+            "type": "string"
+          },
+          "departure": {
+            "description": "`departure` from the trip plan, which is in UTC.",
+            "examples": [
+              "2026-12-23T14:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "Departure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "points",
+          "departure"
+        ],
+        "title": "CorridorQuery",
+        "type": "object"
+      },
+      "CorridorWeather": {
+        "description": "Weather for Forecast Hours 0 to 48, for drawing the heatmap in the browser.\n\nEach measure is indexed as `[forecastHour][point]`. Null means unavailable.",
+        "properties": {
+          "weatherSource": {
+            "$ref": "#/components/schemas/WeatherSourceName"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the weather is live."
+          },
+          "departure": {
+            "description": "Forecast Hour 0, in UTC.",
+            "format": "date-time",
+            "title": "Departure",
+            "type": "string"
+          },
+          "points": {
+            "description": "Pairs of longitude and latitude.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "windMph": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Windmph",
+            "type": "array"
+          },
+          "gustMph": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Gustmph",
+            "type": "array"
+          },
+          "rainInPerHr": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Raininperhr",
+            "type": "array"
+          },
+          "snowInPerHr": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Snowinperhr",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weatherSource",
+          "scenario",
+          "departure",
+          "points",
+          "windMph",
+          "gustMph",
+          "rainInPerHr",
+          "snowInPerHr"
+        ],
+        "title": "CorridorWeather",
+        "type": "object"
+      }
+    }
+  },
+  "servers": []
+}

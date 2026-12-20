@@ -92,9 +92,7 @@ def _squares_near(path: set[GridPlace], spacing: int, reach: float) -> set[tuple
     squares: set[tuple[int, int]] = set()
     for lat, lon in path:
         lon_scale = math.cos(math.radians(lat / 10))
-        rows = range(
-            math.floor((lat - reach) / spacing), math.floor((lat + reach) / spacing) + 1
-        )
+        rows = range(math.floor((lat - reach) / spacing), math.floor((lat + reach) / spacing) + 1)
         columns = range(
             math.floor((lon - reach / lon_scale) / spacing),
             math.floor((lon + reach / lon_scale) / spacing) + 1,

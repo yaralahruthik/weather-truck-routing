@@ -11,6 +11,7 @@ from importlib.resources import files
 from typing import TypedDict
 
 SOUTH, NORTH, WEST, EAST = 24.3, 49.5, -125.0, -66.9
+"""A box around the lower 48 states."""
 
 _NEAR_SHORE_DEGREES = 0.1
 

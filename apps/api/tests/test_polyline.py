@@ -1,4 +1,5 @@
 import math
+from itertools import pairwise
 
 import pytest
 
@@ -48,7 +49,7 @@ def test_every_dropped_point_stays_near_the_line() -> None:
     kept = essential_points(lats, lons, set(), tolerance)
     assert len(kept) < 500
     scale = math.cos(math.radians(41))
-    for a, b in zip(kept, kept[1:], strict=False):
+    for a, b in pairwise(kept):
         ax, ay, bx, by = lons[a] * scale, lats[a], lons[b] * scale, lats[b]
         length = math.hypot(bx - ax, by - ay)
         for i in range(a, b):

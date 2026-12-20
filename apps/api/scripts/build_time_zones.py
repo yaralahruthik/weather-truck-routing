@@ -108,9 +108,7 @@ def build_rows(path: Path) -> list[list[float]]:
                     crossings[row].append(x1 + (x2 - x1) * (y - y1) / (y2 - y1))
         for row, xs in crossings.items():
             xs.sort()
-            stretches[row] += [
-                (a, b, zone) for a, b in zip(xs[::2], xs[1::2], strict=True)
-            ]
+            stretches[row] += [(a, b, zone) for a, b in zip(xs[::2], xs[1::2], strict=True)]
     rows: list[list[float]] = []
     for row_stretches in stretches:
         # A few rows between the Florida Keys and the mainland hold only water.
