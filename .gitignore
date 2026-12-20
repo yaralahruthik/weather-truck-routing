@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+
+# Not ours to publish
+*.pdf
+
+node_modules/
+.venv/
+__pycache__/
+dist/
+.wrangler/
+.dev.vars*
