@@ -1,19 +1,14 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 
-import type { DemoTripOption } from "@/api/generated/model";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckpointTable } from "@/features/recommendation/checkpoint-table";
 import { Recommendation } from "@/features/recommendation/recommendation";
 import { RouteCard } from "@/features/recommendation/route-card";
-import {
-  DEFAULT_SPACING,
-  isSameTrip,
-  tomorrowMorning,
-  type TripSearch,
-} from "@/features/trip-form/search";
+import { DemoTrips } from "@/features/simulation/demo-trips";
+import { DEFAULT_SPACING, isSameTrip, type TripSearch } from "@/features/trip-form/search";
 import { TripForm } from "@/features/trip-form/trip-form";
 import type { TripPlan } from "@/features/trip-plan/trip-plan";
 import { formatPounds } from "@/shared/format";
@@ -116,11 +111,7 @@ export function TripPanel(props: TripPanelProps) {
       )}
 
       {(!isComplete || error) && options && (
-        <DemoTrips
-          trips={options.demoTrips}
-          hasFailed={error !== null}
-          onOpen={(demo) => submit(demoSearch(demo))}
-        />
+        <DemoTrips trips={options.demoTrips} hasFailed={error !== null} onOpen={submit} />
       )}
     </div>
   );
@@ -167,39 +158,6 @@ function Assumptions({ plan: { assumptions, routeSource } }: { plan: TripPlan })
   );
 }
 
-function DemoTrips({
-  trips,
-  hasFailed,
-  onOpen,
-}: {
-  trips: readonly DemoTripOption[];
-  hasFailed: boolean;
-  onOpen: (trip: DemoTripOption) => void;
-}) {
-  return (
-    <section aria-labelledby="demos" className="rounded-xl border border-dashed border-input p-3.5">
-      <h2 id="demos" className="text-sm font-semibold">
-        {hasFailed ? "Open a simulated demo instead" : "Or try a simulated demo"}
-      </h2>
-      <p className="mt-0.5 text-sm text-muted-foreground">
-        Illustrative routes with made-up weather, so you can see every risk level.
-      </p>
-      <div className="mt-2.5 flex flex-wrap gap-2">
-        {trips.map((trip) => (
-          <Button
-            key={trip.id}
-            variant="outline"
-            className="pressable h-9 bg-card"
-            onClick={() => onOpen(trip)}
-          >
-            {trip.name}
-          </Button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function PlanningSkeleton() {
   return (
     <div role="status" className="grid gap-2.5">
@@ -216,16 +174,3 @@ function PlanningSkeleton() {
 /** Best first, or fastest first while there is no ranking. */
 const displayOrder = ({ recommendation, routes }: TripPlan): readonly number[] =>
   recommendation.ranking.length > 0 ? recommendation.ranking : routes.map((_, index) => index);
-
-/** A load between the two limits, so that the crosswind shows a load rule at work. */
-const demoSearch = ({ id, origin, destination }: DemoTripOption): TripSearch => ({
-  from: origin.label,
-  fromAt: `${origin.lat},${origin.lon}`,
-  to: destination.label,
-  toAt: `${destination.lat},${destination.lon}`,
-  depart: tomorrowMorning(),
-  load: 32_000,
-  every: DEFAULT_SPACING,
-  simulate: "crosswind",
-  demoTrip: id,
-});

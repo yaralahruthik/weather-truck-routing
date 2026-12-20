@@ -1,7 +1,8 @@
 import { LEVEL_NAMES, routeLetter } from "@/features/risk/labels";
+import { formatRate, formatWind } from "@/features/risk/readings";
 import { RiskBadge } from "@/features/risk/risk-badge";
 import type { Checkpoint, TripPlan } from "@/features/trip-plan/trip-plan";
-import { formatLocalTime, formatMiles, formatRate, formatWind } from "@/shared/format";
+import { formatLocalTime, formatMiles } from "@/shared/format";
 
 interface CheckpointTableProps {
   plan: TripPlan;

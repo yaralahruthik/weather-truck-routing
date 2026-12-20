@@ -5,9 +5,10 @@ import {
   LEVEL_SYMBOLS,
   UNKNOWN_SYMBOL,
 } from "@/features/risk/labels";
+import { formatRate, formatWind } from "@/features/risk/readings";
 import { RiskLevel } from "@/features/risk/risk";
 import type { Checkpoint } from "@/features/trip-plan/trip-plan";
-import { formatLocalTime, formatMiles, formatRate, formatWind } from "@/shared/format";
+import { formatLocalTime, formatMiles } from "@/shared/format";
 
 /** Built with text nodes, because MapLibre popups live outside React. */
 export function checkpointPopup(checkpoint: Checkpoint, simulated: boolean): HTMLElement {
