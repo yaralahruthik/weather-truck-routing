@@ -3,14 +3,14 @@ import { cn } from "cn";
 import { TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
-import { ForecastClock } from "@/forecast/clock";
-import { Timeline } from "@/forecast/Timeline";
-import { prefersStillness } from "@/lib/motion";
-import type { MapHandle } from "@/map/MapPanel";
-import type { TripPlan } from "@/trip/model";
-import { type TripSearch, tripSearchSchema } from "@/trip/search";
-import { TripPanel } from "@/trip/TripPanel";
-import { useTrip } from "@/trip/use-trip";
+import type { MapHandle } from "@/features/map/map-panel";
+import { ForecastClock } from "@/features/timeline/clock";
+import { Timeline } from "@/features/timeline/timeline";
+import { type TripSearch, tripSearchSchema } from "@/features/trip-form/search";
+import { TripPanel } from "@/features/trip-page/trip-panel";
+import { useTrip } from "@/features/trip-page/use-trip";
+import type { TripPlan } from "@/features/trip-plan/trip-plan";
+import { prefersStillness } from "@/shared/motion";
 
 export const Route = createFileRoute("/")({
   validateSearch: tripSearchSchema,
@@ -18,7 +18,9 @@ export const Route = createFileRoute("/")({
 });
 
 // The map library is most of the download, and the form does not need to wait for it.
-const MapPanel = lazy(() => import("@/map/MapPanel").then((m) => ({ default: m.MapPanel })));
+const MapPanel = lazy(() =>
+  import("@/features/map/map-panel").then((m) => ({ default: m.MapPanel })),
+);
 
 function TripPage() {
   const search = Route.useSearch();

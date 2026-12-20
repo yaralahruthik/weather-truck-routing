@@ -5,9 +5,9 @@
  * Compares truck routes for one trip by the weather the truck would meet.
  * OpenAPI spec version: 1.0.0
  */
-import type { RouteSourceName } from './routeSourceName';
+import type { RouteSourceName } from './route-source-name';
 import type { Scenario } from './scenario';
-import type { WeatherSourceName } from './weatherSourceName';
+import type { WeatherSourceName } from './weather-source-name';
 
 /**
  * Where the answer came from. Always show it when either source is not live.

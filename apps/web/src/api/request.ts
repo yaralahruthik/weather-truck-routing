@@ -1,4 +1,4 @@
-import type { ApiError } from "./generated/model";
+import type { ApiError } from "@/api/generated/model";
 
 /** A failure with a message that is fit to show the driver. */
 export class RequestError extends Error {

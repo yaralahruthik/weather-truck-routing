@@ -8,6 +8,7 @@
     "no-await-in-loop": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
     "react/exhaustive-effect-dependencies": "off",
+    "unicorn/filename-case": ["error", { "case": "kebabCase", "ignore": ["^__root\\.tsx$"] }],
     "unicorn/consistent-function-scoping": "off",
     "unicorn/require-post-message-target-origin": "off"
   },
