@@ -110,3 +110,32 @@ test("missing weather withholds the recommendation until it is complete", async 
   await expect(legend.getByText("Unknown")).toBeHidden();
   expect(api.requests["corridor-weather"]).toHaveLength(2);
 });
+
+test("the legend never covers an open checkpoint", async ({ page }) => {
+  const api = await FakeApi.on(page);
+  // Unknown weather makes the legend wider.
+  api.hasGap = true;
+  await page.goto("/");
+  await fillTrip(page, "32,000");
+  await compare(page);
+  await expect(page.getByText("Loading the heatmap…")).toBeHidden();
+
+  const legend = page.getByTestId("legend");
+  const popup = page.locator(".maplibregl-popup");
+  const overlap = async () => {
+    const [a, b] = [(await legend.boundingBox())!, (await popup.boundingBox())!];
+    const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+    return across > 0 && down > 0;
+  };
+  for (const miles of ["0", "500", "1,000"]) {
+    await page
+      .getByRole("button", { name: `Show the checkpoint at ${miles} mi on the map` })
+      .click();
+    await expect(popup.getByText(`${miles} mi from start`)).toBeVisible();
+    await expect.poll(overlap).toBe(false);
+  }
+  // Another layer changes the legend's size while the popup stays open.
+  await page.getByRole("button", { name: "Wind", exact: true }).click();
+  await expect.poll(overlap).toBe(false);
+});

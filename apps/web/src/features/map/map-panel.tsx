@@ -31,6 +31,7 @@ interface MapPanelProps {
 
 export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }: MapPanelProps) {
   const container = useRef<HTMLDivElement>(null);
+  const legend = useRef<HTMLDivElement>(null);
   const tripMap = useRef<TripMap | null>(null);
   const selectRoute = useRef(onSelectRoute);
   const selectedNow = useRef(selected);
@@ -45,6 +46,7 @@ export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }:
 
   useEffect(() => {
     const map = new TripMap(container.current!, clock, {
+      legend: () => legend.current,
       onSelectRoute: (index) => selectRoute.current(index),
       onBroken: setIsBroken,
     });
@@ -88,6 +90,11 @@ export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }:
     hasGaps || (layer === "risk" && plan?.routes.some((route) => route.unknownMiles > 0) === true);
   const isDrawn = field !== undefined && drawnField === field;
 
+  // Each of these can make the legend grow over an open popup.
+  useEffect(() => {
+    tripMap.current!.keepPopupClear();
+  }, [layer, hasUnknown, isDrawn, weather.failed]);
+
   return (
     <div className="relative min-h-0 flex-1 bg-[#f2f3f0]">
       <div
@@ -103,7 +110,11 @@ export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }:
         </p>
       )}
       {plan && (
-        <div className="absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-lg bg-card p-2 text-[0.6875rem] shadow-md ring-1 ring-border sm:top-3 sm:left-3 sm:text-xs">
+        <div
+          ref={legend}
+          data-testid="legend"
+          className="absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-lg bg-card p-2 text-[0.6875rem] shadow-md ring-1 ring-border sm:top-3 sm:left-3 sm:text-xs"
+        >
           <ToggleGroup
             aria-label="Heatmap layer"
             spacing={0}

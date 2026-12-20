@@ -20,6 +20,7 @@ import type { ForecastClock } from "@/features/timeline/clock";
 import type { TripPlan } from "@/features/trip-plan/trip-plan";
 import { prefersStillness } from "@/shared/motion";
 
+import { moveIntoView } from "./keep-clear";
 import { addLevelIcons, iconName } from "./level-icons";
 import { checkpointPopup } from "./popup";
 import { truckPosition } from "./progress";
@@ -47,6 +48,7 @@ export class TripMap {
   readonly #clock: ForecastClock;
   readonly #ready: Promise<void>;
   readonly #stopFrames: () => void;
+  readonly #legend: () => HTMLElement | null;
   #heatmap: HeatmapOverlay | null = null;
   #attribution: AttributionControl | null = null;
   #popup: Popup | null = null;
@@ -61,10 +63,16 @@ export class TripMap {
     container: HTMLElement,
     clock: ForecastClock,
     {
+      legend,
       onSelectRoute,
       onBroken,
-    }: { onSelectRoute: (index: number) => void; onBroken: (isBroken: boolean) => void },
+    }: {
+      legend: () => HTMLElement | null;
+      onSelectRoute: (index: number) => void;
+      onBroken: (isBroken: boolean) => void;
+    },
   ) {
+    this.#legend = legend;
     this.#clock = clock;
     this.#map = new MapLibreMap({
       container,
@@ -152,12 +160,38 @@ export class TripMap {
     const checkpoint = this.#plan?.routes[this.#selected]?.checkpoints[index];
     if (this.#destroyed || !checkpoint) return;
     this.#popup?.remove();
-    this.#popup = new Popup({ maxWidth: "none", offset: 12, focusAfterOpen: false })
+    // Always above its Checkpoint, so that moving the map cannot turn it over.
+    this.#popup = new Popup({
+      anchor: "bottom",
+      maxWidth: "none",
+      offset: 12,
+      focusAfterOpen: false,
+    })
       .setLngLat([checkpoint.lon, checkpoint.lat])
       .setDOMContent(checkpointPopup(checkpoint, this.#plan!.weatherSource === "simulated"))
       .addTo(this.#map);
-    const { lng, lat } = this.#popup.getLngLat();
-    if (!this.#map.getBounds().contains([lng, lat])) this.#map.panTo([lng, lat]);
+    // The map may still be moving to a new trip.
+    if (this.#map.isMoving()) this.#map.once("moveend", () => this.keepPopupClear());
+    else this.keepPopupClear();
+  }
+
+  /** Moves the map only as far as needed to show the open popup in full, if there is one. */
+  keepPopupClear(): void {
+    const legend = this.#legend();
+    if (this.#destroyed || !this.#popup?.isOpen() || !legend) return;
+    const container = this.#map.getContainer();
+    const boxOf = (selector: string) => container.querySelector(selector)!.getBoundingClientRect();
+    const popup = this.#popup.getElement().getBoundingClientRect();
+    const { left, top, right } = container.getBoundingClientRect();
+    const [x, y] = moveIntoView(
+      // The Checkpoint itself is just below the popup.
+      { left: popup.left, top: popup.top, right: popup.right, bottom: popup.bottom + 16 },
+      { left, top, right, bottom: boxOf(".maplibregl-ctrl-attrib").top },
+      legend.getBoundingClientRect(),
+      boxOf(".maplibregl-ctrl-group"),
+    );
+    if (x === 0 && y === 0) return;
+    this.#map.panBy([-x, -y], { duration: prefersStillness() ? 0 : 300 });
   }
 
   destroy(): void {
