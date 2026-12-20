@@ -1,6 +1,7 @@
 """What the API needs from wherever it runs. `entry.py` supplies Cloudflare's versions."""
 
 import os
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -10,6 +11,7 @@ import httpx
 
 from truck_routing.providers.cache import Cache, MemoryCache
 from truck_routing.providers.http import new_client
+from truck_routing.providers.weather_budget import Budget, Unlimited
 
 
 class RateLimiter(Protocol):
@@ -27,8 +29,11 @@ class NoLimits:
 class Services:
     tomtom_key: str | None
     geoapify_key: str | None
+    signing_key: bytes = field(default_factory=lambda: secrets.token_bytes(32))
+    """Must be the same wherever requests of one visitor may arrive."""
     cache: Cache = field(default_factory=MemoryCache)
     limiter: RateLimiter = field(default_factory=NoLimits)
+    weather_budget: Budget = field(default_factory=Unlimited)
     new_client: Callable[[], httpx.AsyncClient] = new_client
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
 

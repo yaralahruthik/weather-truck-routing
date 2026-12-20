@@ -66,7 +66,7 @@ export function CheckpointTable({ plan, routeIndex, onOpen }: CheckpointTablePro
 function describeWeather({ weather }: Checkpoint): string {
   if (!weather) return "Not available";
   const parts = [`Wind ${formatWind(weather.windMph)}`];
-  if (weather.rainInPerHr >= 0.005) parts.push(`rain ${formatRate(weather.rainInPerHr)}`);
-  if (weather.snowInPerHr >= 0.005) parts.push(`snow ${formatRate(weather.snowInPerHr)}`);
+  if (weather.rainInPerHr >= 0.005) parts.push(`rain ${formatRate("rain", weather.rainInPerHr)}`);
+  if (weather.snowInPerHr >= 0.005) parts.push(`snow ${formatRate("snow", weather.snowInPerHr)}`);
   return parts.join(", ");
 }

@@ -16,6 +16,15 @@ const coordinates = z
   .optional()
   .catch(undefined);
 
+/** An empty value is missing, not 0 lb: too light a load would understate the risk. */
+const pounds = z
+  .preprocess(
+    (value) => (typeof value === "string" ? Number(value.trim() || Number.NaN) : value),
+    z.number().int().min(0).max(MAX_LOAD),
+  )
+  .optional()
+  .catch(undefined);
+
 /**
  * Trip inputs as they appear in the URL, so a link reopens the same Trip. A value that is
  * missing or makes no sense is dropped, and the form asks for it again.
@@ -29,7 +38,7 @@ export const tripSearchSchema = z
     toAt: coordinates,
     /** The origin's local time. */
     depart: z.string().refine(isLocalTime).optional().catch(undefined),
-    load: z.coerce.number().int().min(0).max(MAX_LOAD).optional().catch(undefined),
+    load: pounds,
     every: z.coerce.number().pipe(z.literal(SPACINGS)).optional().catch(undefined),
     /** Simulated Weather. Absent means the live forecast. */
     simulate: z.enum(Scenario).optional().catch(undefined),
@@ -67,6 +76,10 @@ export function parseCoordinates(value: string): [lat: number, lon: number] {
   const [lat, lon] = value.split(",").map(Number);
   return [lat!, lon!];
 }
+
+/** Whether both ask the API for the same plan. */
+export const isSameTrip = (a: TripSearch, b: TripSearch): boolean =>
+  JSON.stringify(toPlanParams(a)) === JSON.stringify(toPlanParams(b));
 
 /** Eight o'clock tomorrow morning, as the `depart` value. */
 export function tomorrowMorning(now = new Date()): string {

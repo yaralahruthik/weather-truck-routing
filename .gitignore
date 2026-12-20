@@ -15,3 +15,7 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .cloudflare/
+python_modules/
+pylock.toml
+test-results/
+playwright-report/

@@ -23,13 +23,16 @@
 			"ninja/static/**"
 		]
 	},
-	"kv_namespaces": [{ "binding": "CACHE" }],
+	"kv_namespaces": [{ "binding": "CACHE", "id": "b2ce874a8e51416b83f038ad002e7697" }],
 	// Requests per visitor and minute. Namespace ids only need to be unique in the account.
 	"ratelimits": [
 		{ "name": "PLAN_LIMIT", "namespace_id": "72001", "simple": { "limit": 10, "period": 60 } },
-		{ "name": "CORRIDOR_LIMIT", "namespace_id": "72002", "simple": { "limit": 20, "period": 60 } },
-		{ "name": "PLACES_LIMIT", "namespace_id": "72003", "simple": { "limit": 60, "period": 60 } }
+		{ "name": "CORRIDOR_LIMIT", "namespace_id": "72002", "simple": { "limit": 10, "period": 60 } },
+		{ "name": "PLACES_LIMIT", "namespace_id": "72003", "simple": { "limit": 60, "period": 60 } },
+		// Shared by all visitors. One use covers 25 places: see providers/weather_budget.py.
+		{ "name": "WEATHER_LIMIT", "namespace_id": "72004", "simple": { "limit": 22, "period": 60 } }
 	],
-	// Secrets: TOMTOM_API_KEY and GEOAPIFY_API_KEY, set with `uv run pywrangler secret put`.
+	// Secrets: TOMTOM_API_KEY, GEOAPIFY_API_KEY and CORRIDOR_SIGNING_KEY (any long random text).
+	// Set them with `uv run pywrangler secret put`.
 	"observability": { "enabled": true }
 }

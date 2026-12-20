@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { explain } from "./explain";
-import { formatDuration, formatLocalTime, formatMiles } from "./format";
+import { formatDuration, formatLocalTime, formatMiles, formatRate, formatWind } from "./format";
 import type { PlannedRoute, Recommendation, TripPlan } from "./model";
-import { toPlanParams, tripSearchSchema } from "./search";
+import { isSameTrip, toPlanParams, tripSearchSchema } from "./search";
 
 function route(milesByLevel: Partial<PlannedRoute["milesByLevel"]>, hours = 10): PlannedRoute {
   return {
@@ -163,5 +163,43 @@ describe("toPlanParams", () => {
     expect(toPlanParams({ ...complete, toAt: undefined })).toBeNull();
     expect(toPlanParams({ ...complete, load: undefined })).toBeNull();
     expect(toPlanParams({ ...complete, load: 0 })).not.toBeNull();
+  });
+});
+
+describe("readings near a limit", () => {
+  it("keeps enough decimals to agree with the level", () => {
+    expect(formatWind(24.6)).toBe("24.6 mph");
+    expect(formatWind(24.96)).toBe("24.96 mph");
+    expect(formatWind(25.4)).toBe("25 mph");
+    expect(formatWind(12.4)).toBe("12 mph");
+    expect(formatRate("rain", 0.0984)).toBe("0.098 in/hr");
+    expect(formatRate("rain", 1.004)).toBe("1.004 in/hr");
+    expect(formatRate("snow", 0.0984)).toBe("0.10 in/hr");
+  });
+});
+
+describe("a load in the URL", () => {
+  const load = (value: unknown) => tripSearchSchema.parse({ load: value }).load;
+  it("treats a blank as missing, not as an empty trailer", () => {
+    expect(load("")).toBeUndefined();
+    expect(load(" ")).toBeUndefined();
+    expect(load(",")).toBeUndefined();
+    expect(load(null)).toBeUndefined();
+    expect(load("0")).toBe(0);
+    expect(load(32_000)).toBe(32_000);
+    expect(load("45001")).toBeUndefined();
+  });
+});
+
+describe("isSameTrip", () => {
+  const search = tripSearchSchema.parse({
+    fromAt: "41.9,-87.6",
+    toAt: "39.7,-105",
+    depart: "2026-12-23T08:00",
+    load: 32_000,
+  });
+  it("compares what would be asked of the API", () => {
+    expect(isSameTrip(search, { ...search, from: "Chicago", every: 25 })).toBe(true);
+    expect(isSameTrip(search, { ...search, load: 40_000 })).toBe(false);
   });
 });

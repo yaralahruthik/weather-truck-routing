@@ -14,6 +14,7 @@ export const ErrorCode = {
   no_route: 'no_route',
   trip_too_long: 'trip_too_long',
   too_many_requests: 'too_many_requests',
+  not_found: 'not_found',
   provider_quota: 'provider_quota',
   provider_timeout: 'provider_timeout',
   provider_unavailable: 'provider_unavailable',

@@ -13,6 +13,7 @@ from truck_routing.sampling import (
     corridor_places,
     snap,
 )
+from truck_routing.time_zones import is_in_bounds
 
 DEPARTURE = datetime(2026, 12, 21, 14, tzinfo=UTC)
 
@@ -68,6 +69,21 @@ def test_the_corridor_is_covered_on_both_sides(trip: DemoTrip) -> None:
             point = route.at(step)
             for north in (-CORRIDOR_MILES, 0, CORRIDOR_MILES):
                 assert miles_to_nearest_place(point.lat + north / 69.1, point.lon) < 45
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        straight(40.71, -74.01, 24.56, -81.78, 1300),  # New York to Key West
+        straight(42.36, -71.06, 44.91, -66.99, 350),  # Boston to Eastport
+        straight(40.71, -74.01, 43.37, -124.22, 3000),  # New York to Coos Bay
+    ],
+)
+def test_the_corridor_stays_where_weather_may_be_asked_for(route: Route) -> None:
+    known = snap(checkpoint_positions((route,), 10), MAX_CHECKPOINT_PLACES)
+    places = corridor_places([route], known)
+    assert 40 <= len(places) <= MAX_CORRIDOR_PLACES
+    assert all(is_in_bounds(p.lat, p.lon) for p in places)
 
 
 def test_corridor_places_reuse_known_ones() -> None:

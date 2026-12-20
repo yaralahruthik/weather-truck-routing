@@ -23,6 +23,7 @@ const RESPONSE: TripPlan = {
   destinationLon: -105,
   departure: "2026-12-21T15:00:00Z",
   departureTimeZone: "America/Denver",
+  corridorSignature: "signed",
   arrivalTimeZone: "America/Denver",
   routes: [
     {

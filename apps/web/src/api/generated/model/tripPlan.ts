@@ -28,4 +28,6 @@ export interface TripPlan {
   assumptions: Assumptions;
   /** Pass this unchanged as `points` to the corridor weather request. */
   corridorPoints: string;
+  /** Pass this unchanged as `signature`. Null when the weather is simulated. */
+  corridorSignature: string | null;
 }

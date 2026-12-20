@@ -11,7 +11,7 @@ import { formatPounds } from "./format";
 import type { TripPlan } from "./model";
 import { Recommendation } from "./Recommendation";
 import { RouteCard } from "./RouteCard";
-import { DEFAULT_SPACING, tomorrowMorning, type TripSearch } from "./search";
+import { DEFAULT_SPACING, isSameTrip, tomorrowMorning, type TripSearch } from "./search";
 import { TripForm } from "./TripForm";
 import type { useTrip } from "./use-trip";
 
@@ -34,8 +34,9 @@ export function TripPanel(props: TripPanelProps) {
 
   const submit = (next: TripSearch) => {
     setIsEditing(false);
-    // The same inputs give the same URL, so ask again only if the last try failed.
-    if (error) void planQuery.refetch();
+    // New inputs change the URL, which plans the new Trip. The same inputs change nothing, so
+    // ask again if the last try failed.
+    if (error && isSameTrip(next, search)) void planQuery.refetch();
     onSearch(next);
   };
 
@@ -83,7 +84,7 @@ export function TripPanel(props: TripPanelProps) {
         <>
           <Recommendation plan={plan} />
           {plan.recommendation.outcome === "withheld" && (
-            <Button variant="outline" onClick={() => void planQuery.refetch()}>
+            <Button variant="outline" onClick={() => void trip.checkWeatherAgain()}>
               Check the weather again
             </Button>
           )}

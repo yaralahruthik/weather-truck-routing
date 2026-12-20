@@ -17,6 +17,7 @@ import httpx
 from truck_routing.providers import Failure, ProviderError
 from truck_routing.providers.cache import Cache
 from truck_routing.providers.http import get, json_body
+from truck_routing.providers.weather_budget import Budget
 from truck_routing.risk import Weather
 from truck_routing.sampling import GridPlace
 
@@ -25,8 +26,9 @@ URL = "https://api.open-meteo.com/v1/forecast"
 
 FORECAST_DAYS = 16
 WINDOW_DAYS = 4
-"""Days fetched from the departure's UTC day: enough for 48 hours, and any Trip under 72."""
-MAX_TRIP = timedelta(hours=72)
+"""Days fetched from the departure's UTC day."""
+MAX_TRIP = timedelta(hours=71)
+"""Fits the window for any departure time, with the hour that starts on arrival to spare."""
 
 _HOURS = WINDOW_DAYS * 24
 _PLACES_PER_REQUEST = 100
@@ -59,11 +61,12 @@ class PlaceForecast:
         """The weather at a moment, or None if any reading but the gust is missing.
 
         Wind is a reading on the hour, so it is interpolated between the hours either side.
-        Rain, snow and gusts describe the hour that ends at their time stamp, so they come from
-        the hour that contains the moment.
+        Rain, snow and gusts describe the hour that ends at their time stamp. They come from the
+        hour that contains the moment, or that starts at it.
         """
         hours = (when - self._start).total_seconds() / 3600
-        before, after = math.floor(hours), math.ceil(hours)
+        before = math.floor(hours)
+        after = before + 1
         if before < 0 or after >= len(self.wind):
             return None
         wind_before, wind_after = self.wind[before], self.wind[after]
@@ -84,16 +87,24 @@ class PlaceForecast:
 
 class OpenMeteo:
     def __init__(
-        self, client: httpx.AsyncClient, cache: Cache, now: Callable[[], datetime]
+        self,
+        client: httpx.AsyncClient,
+        cache: Cache,
+        now: Callable[[], datetime],
+        budget: Budget,
     ) -> None:
         self._client = client
         self._cache = cache
         self._now = now
+        self._budget = budget
 
     async def forecasts(
         self, places: Iterable[GridPlace], departure: datetime
     ) -> dict[GridPlace, PlaceForecast]:
-        """Forecasts from the departure's UTC day. A place is left out if its request failed."""
+        """Forecasts from the departure's UTC day.
+
+        A place is left out if its request failed or the shared budget is spent.
+        """
         start = departure.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         # Entries are grouped in tiles, because one cache read can fetch many places at once.
         # The hour in the key makes every place in a tile expire together.
@@ -128,6 +139,8 @@ class OpenMeteo:
     async def _fetch_all(
         self, places: list[GridPlace], start: datetime
     ) -> dict[GridPlace, PlaceForecast]:
+        if not places or not await self._budget.spend(len(places)):
+            return {}
         slots = asyncio.Semaphore(_REQUESTS_AT_ONCE)
 
         async def fetch(batch: list[GridPlace]) -> dict[GridPlace, PlaceForecast]:

@@ -33,7 +33,7 @@ const formSchema = z.object({
     .string()
     .trim()
     .min(1, "Enter the weight of the cargo. Use 0 if the trailer is empty.")
-    .refine((value) => /^[\d,]+$/.test(value), "Use a whole number of pounds.")
+    .refine((value) => /^\d[\d,]*$/.test(value), "Use a whole number of pounds.")
     .refine(
       (value) => Number(value.replaceAll(",", "")) <= MAX_LOAD,
       `The most a standard truck can carry is ${formatPounds(MAX_LOAD)}.`,

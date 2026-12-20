@@ -3,6 +3,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from ipaddress import IPv6Address, IPv6Network, ip_address
 from zoneinfo import ZoneInfo
 
 from django.http import HttpRequest, HttpResponse
@@ -49,11 +50,13 @@ from truck_routing.web.schemas import (
     WeatherSourceName,
     format_points,
 )
+from truck_routing.web.signing import is_signed, sign_corridor
 
 logger = logging.getLogger(__name__)
 
 EMPTY_TRUCK_LB = 35_000
 LATEST_DEPARTURE = timedelta(days=open_meteo.FORECAST_DAYS - open_meteo.WINDOW_DAYS)
+_MAX_TRIP_HOURS = round(open_meteo.MAX_TRIP / timedelta(hours=1))
 EARLIEST_DEPARTURE = timedelta(hours=-1)
 
 api = NinjaAPI(
@@ -176,7 +179,8 @@ async def get_trip_plan(request: HttpRequest, query: Query[PlanQuery]) -> HttpRe
             raise _Problem(
                 HTTPStatus.UNPROCESSABLE_ENTITY,
                 ErrorCode.TRIP_TOO_LONG,
-                "This trip takes more than 72 hours of driving, which is too long to plan.",
+                f"This trip takes more than {_MAX_TRIP_HOURS} hours of driving, "
+                "which is too long to plan.",
             )
         plan = await plan_trip(
             routes,
@@ -184,8 +188,9 @@ async def get_trip_plan(request: HttpRequest, query: Query[PlanQuery]) -> HttpRe
             query.spacing_miles,
             query.load_weight_lb,
             _simulated(query.scenario, origin, destination, departure)
-            or OpenMeteo(client, current.cache, current.now),
+            or OpenMeteo(client, current.cache, current.now, current.weather_budget),
         )
+    corridor_points = format_points(plan.corridor)
 
     is_demo = query.demo_trip is not None
     return _json(
@@ -210,7 +215,10 @@ async def get_trip_plan(request: HttpRequest, query: Query[PlanQuery]) -> HttpRe
                 speed_mph=demo_routes.SPEED_MPH if is_demo else tomtom.SPEED_CAP_MPH,
                 rest_breaks_included=False,
             ),
-            corridor_points=format_points(plan.corridor),
+            corridor_points=corridor_points,
+            corridor_signature=None
+            if query.scenario
+            else sign_corridor(current.signing_key, corridor_points, departure),
         )
     )
 
@@ -229,6 +237,8 @@ async def get_corridor_weather(request: HttpRequest, query: Query[CorridorQuery]
     simulated = None
     if query.scenario is None:
         _check_departure(departure, current.now())
+        if not is_signed(current.signing_key, query.points, departure, query.signature):
+            raise _invalid("signature", "Plan the trip again to see the weather around it.")
     elif query.ends is not None:
         simulated = _simulated(query.scenario, *query.ends, departure)
     await _check_limit(request, "corridor")
@@ -236,9 +246,12 @@ async def get_corridor_weather(request: HttpRequest, query: Query[CorridorQuery]
     places = query.places
     async with current.new_client() as client:
         hours = await forecast_corridor(
-            places, departure, simulated or OpenMeteo(client, current.cache, current.now)
+            places,
+            departure,
+            simulated or OpenMeteo(client, current.cache, current.now, current.weather_budget),
         )
-    if all(weather is None for hour in hours for weather in hour):
+    missing = sum(weather is None for hour in hours for weather in hour)
+    if missing == len(hours) * len(places):
         raise ProviderError(open_meteo.SERVICE, Failure.UNAVAILABLE)
 
     def values(measure: str, digits: int) -> list[list[float | None]]:
@@ -253,9 +266,9 @@ async def get_corridor_weather(request: HttpRequest, query: Query[CorridorQuery]
             wind_mph=values("wind_mph", 1),
             gust_mph=values("gust_mph", 1),
             rain_in_per_hr=values("rain_in_per_hr", 3),
-            snow_in_per_hr=values("snow_in_per_hr", 2),
+            snow_in_per_hr=values("snow_in_per_hr", 3),
         ),
-        max_age=600,
+        max_age=0 if missing else 600,
     )
 
 
@@ -350,17 +363,36 @@ def _on_bug(request: HttpRequest, error: Exception) -> HttpResponse:
     )
 
 
+def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:
+    """For paths that no endpoint matches, which Ninja never sees."""
+    return _on_problem(
+        request,
+        _Problem(HTTPStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "There is nothing at this address."),
+    )
+
+
 # Helpers
 
 
 async def _check_limit(request: HttpRequest, action: str) -> None:
-    visitor = request.headers.get("cf-connecting-ip", "local")
-    if not await services.current().limiter.allows(action, visitor):
+    if not await services.current().limiter.allows(action, _visitor(request)):
         raise _Problem(
             HTTPStatus.TOO_MANY_REQUESTS,
             ErrorCode.TOO_MANY_REQUESTS,
             "You have made too many requests. Wait a minute and try again.",
         )
+
+
+def _visitor(request: HttpRequest) -> str:
+    """The visitor's address. One IPv6 customer controls a whole /64, so that counts as one."""
+    text: str = request.headers.get("cf-connecting-ip", "local")
+    try:
+        address = ip_address(text)
+    except ValueError:
+        return text
+    if isinstance(address, IPv6Address):
+        return str(IPv6Network((address, 64), strict=False))
+    return text
 
 
 def _key(key: str | None, service: str) -> str:
@@ -448,7 +480,7 @@ def _weather_out(weather: Weather | None) -> CheckpointWeather | None:
     if weather is None:
         return None
     return CheckpointWeather(
-        wind_mph=round(weather.wind_mph, 2),
+        wind_mph=round(weather.wind_mph, 4),
         gust_mph=_rounded(weather, "gust_mph", 1),
         rain_in_per_hr=round(weather.rain_in_per_hr, 4),
         snow_in_per_hr=round(weather.snow_in_per_hr, 4),

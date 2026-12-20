@@ -12,7 +12,9 @@ from truck_routing.providers.http import new_client
 from truck_routing.web import services
 from truck_routing.web.asgi import application
 from truck_routing.web.services import Services
+from truck_routing.web.signing import sign_corridor
 
+SIGNING_KEY = b"signing-secret"
 NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 CHICAGO, DENVER = (41.8781, -87.6298), (39.7392, -104.9903)
 LIVE = {
@@ -37,6 +39,8 @@ class Outside:
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
         self.weather: dict[str, float | None] = {}
+        self.weather_by_request: list[dict[str, float | None]] = []
+        """If given, replaces `weather` for this many requests, in order."""
         self.broken: dict[str, httpx.Response | Exception] = {}
         self.routes = [
             tomtom_route(arc(CHICAGO, DENVER, bulge), metres, seconds)
@@ -57,7 +61,8 @@ class Outside:
         if host == "api.tomtom.com":
             return httpx.Response(200, json={"routes": self.routes})
         if host == "api.open-meteo.com":
-            return open_meteo_answer(request, **self.weather)
+            weather = self.weather_by_request.pop(0) if self.weather_by_request else self.weather
+            return open_meteo_answer(request, **weather)
         return httpx.Response(200, json={"results": [geoapify_result()]})
 
     @property
@@ -82,7 +87,11 @@ def outside() -> Iterator[Outside]:
 
 
 def use(outside: Outside, **changes: Any) -> None:
-    settings: dict[str, Any] = {"tomtom_key": "tt-secret", "geoapify_key": "geo-secret"} | changes
+    settings: dict[str, Any] = {
+        "tomtom_key": "tt-secret",
+        "geoapify_key": "geo-secret",
+        "signing_key": SIGNING_KEY,
+    } | changes
     services.use(
         Services(
             new_client=lambda: new_client(httpx.MockTransport(outside)),
@@ -92,15 +101,22 @@ def use(outside: Outside, **changes: Any) -> None:
     )
 
 
-def get(path: str, params: dict[str, Any] | None = None) -> httpx.Response:
+def get(
+    path: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None
+) -> httpx.Response:
     """Goes through the real ASGI application, as a request to the Worker does."""
 
     async def run() -> httpx.Response:
         transport = httpx.ASGITransport(application)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            return await client.get(f"/api/{path}", params=params)
+            return await client.get(f"/api/{path}", params=params, headers=headers)
 
     return asyncio.run(run())
+
+
+def signed(points: str, departure: str) -> dict[str, Any]:
+    signature = sign_corridor(SIGNING_KEY, points, datetime.fromisoformat(departure))
+    return {"points": points, "departure": departure, "signature": signature}
 
 
 def error(response: httpx.Response, status: int) -> dict[str, Any]:
@@ -271,8 +287,8 @@ def test_a_missing_key_is_reported_as_unavailable(outside: Outside) -> None:
     assert error(get("trip-plan", LIVE), 502)["code"] == "provider_unavailable"
 
 
-def test_a_trip_over_72_hours_is_refused(outside: Outside) -> None:
-    outside.routes = [tomtom_route(arc(CHICAGO, DENVER, 0), 1_600_000, 73 * 3600)]
+def test_a_trip_over_71_hours_is_refused(outside: Outside) -> None:
+    outside.routes = [tomtom_route(arc(CHICAGO, DENVER, 0), 1_600_000, 72 * 3600)]
     assert error(get("trip-plan", LIVE), 422)["code"] == "trip_too_long"
 
 
@@ -320,7 +336,7 @@ def test_rate_limits(outside: Outside) -> None:
         ("places", {"text": "denver"}),
         (
             "corridor-weather",
-            {"points": "41.9,-87.6", "departure": "2026-12-23T14:00:00Z"},
+            signed("41.9,-87.6", "2026-12-23T14:00:00Z"),
         ),
     ):
         assert error(get(path, params), 429)["code"] == "too_many_requests"
@@ -360,7 +376,11 @@ def test_the_simulation_options_can_all_be_planned(outside: Outside) -> None:
 
 
 def corridor_params(plan: dict[str, Any]) -> dict[str, Any]:
-    params = {"points": plan["corridorPoints"], "departure": plan["departure"]}
+    params = {
+        "points": plan["corridorPoints"],
+        "departure": plan["departure"],
+        "signature": plan["corridorSignature"],
+    }
     if plan["sources"]["scenario"]:
         params |= {
             name: plan[name]
@@ -404,6 +424,95 @@ def test_simulated_corridor_weather_matches_the_checkpoints(outside: Outside) ->
     assert max(wind for hour in corridor["windMph"] for wind in hour) > 45
 
 
+def test_live_weather_is_only_for_corridors_that_a_live_plan_gave_out(outside: Outside) -> None:
+    valid = corridor_params(get("trip-plan", LIVE).json())
+    simulated = get("trip-plan", LIVE | {"scenario": "calm"}).json()
+    outside.requests.clear()
+    assert simulated["corridorSignature"] is None
+    for changes in (
+        {"signature": ""},
+        {"signature": "é" * 10},
+        {"points": valid["points"] + ";40.0,-90.0"},
+        {"departure": "2026-12-23T15:00:00Z"},
+    ):
+        error(get("corridor-weather", valid | changes), 422)
+    del valid["signature"]
+    error(get("corridor-weather", valid), 422)
+    assert outside.requests == []
+
+
+@pytest.mark.parametrize(
+    "ends",
+    [
+        (40.71, -74.01, 24.56, -81.78),  # New York to Key West
+        (42.36, -71.06, 44.91, -66.99),  # Boston to Eastport
+        (40.71, -74.01, 43.37, -124.22),  # New York to Coos Bay
+    ],
+)
+def test_corridors_at_the_edge_of_the_country_are_accepted(
+    outside: Outside, ends: tuple[float, float, float, float]
+) -> None:
+    outside.routes = [tomtom_route(arc(ends[:2], ends[2:], 0), 2_000_000, 80_000)]
+    names = ("originLat", "originLon", "destinationLat", "destinationLon")
+    plan = get("trip-plan", LIVE | dict(zip(names, ends, strict=True))).json()
+    response = get("corridor-weather", corridor_params(plan))
+    assert response.status_code == 200, response.text
+
+
+def test_the_weather_budget_is_shared_but_simulated_trips_do_not_need_it(
+    outside: Outside,
+) -> None:
+    class Spent:
+        async def spend(self, places: int) -> bool:
+            return False
+
+    use(outside, weather_budget=Spent())
+    assert get("trip-plan", LIVE).json()["recommendation"]["outcome"] == "withheld"
+    assert outside.places_asked == 0
+    plan = get("trip-plan", DEMO).json()
+    assert plan["recommendation"]["outcome"] == "recommended"
+    assert get("corridor-weather", corridor_params(plan)).status_code == 200
+
+
+def test_a_partial_corridor_is_not_kept_by_the_browser(outside: Outside) -> None:
+    params = corridor_params(get("trip-plan", LIVE).json())
+    assert "max-age" in get("corridor-weather", params).headers["cache-control"]
+    use(outside)  # An empty cache.
+    outside.weather = {"rain": None}
+    outside.weather_by_request = [{}, {"rain": None}]
+    partial = get("corridor-weather", params)
+    assert partial.status_code == 200
+    assert any(value is None for hour in partial.json()["rainInPerHr"] for value in hour)
+    assert partial.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("address", "visitor"),
+    [
+        ("203.0.113.9", "203.0.113.9"),
+        ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:ffff::1", "2001:db8:1:2::/64"),
+        ("not an address", "not an address"),
+    ],
+)
+def test_one_ipv6_network_is_one_visitor(outside: Outside, address: str, visitor: str) -> None:
+    seen: list[str] = []
+
+    class Remembers:
+        async def allows(self, action: str, visitor: str) -> bool:
+            seen.append(visitor)
+            return True
+
+    use(outside, limiter=Remembers())
+    get("trip-plan", DEMO, headers={"cf-connecting-ip": address})
+    assert seen == [visitor]
+
+
+@pytest.mark.parametrize("path", ["nope", "trip-plan/1", ""])
+def test_unknown_paths_use_the_error_shape(outside: Outside, path: str) -> None:
+    assert error(get(path), 404)["code"] == "not_found"
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -418,12 +527,12 @@ def test_simulated_corridor_weather_matches_the_checkpoints(outside: Outside) ->
     ],
 )
 def test_invalid_corridor_requests(outside: Outside, changes: dict[str, Any]) -> None:
-    valid = {"points": "41.9,-87.6", "departure": "2026-12-23T14:00:00Z"}
+    valid = signed("41.9,-87.6", "2026-12-23T14:00:00Z")
     assert error(get("corridor-weather", valid | changes), 422)["code"] == "invalid_input"
     assert outside.requests == []
 
 
 def test_a_corridor_without_any_weather_is_an_error(outside: Outside) -> None:
     outside.broken["api.open-meteo.com"] = httpx.Response(500)
-    params = {"points": "41.9,-87.6", "departure": "2026-12-23T14:00:00Z"}
+    params = signed("41.9,-87.6", "2026-12-23T14:00:00Z")
     assert error(get("corridor-weather", params), 502)["code"] == "provider_unavailable"

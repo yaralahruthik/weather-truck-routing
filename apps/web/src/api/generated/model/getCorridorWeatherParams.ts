@@ -21,4 +21,6 @@ export type GetCorridorWeatherParams = {
   points: string;
   /** `departure` from the trip plan, which is in UTC. */
   departure: string;
+  /** `corridorSignature` from the trip plan. Live weather needs it. */
+  signature?: string | null;
 };

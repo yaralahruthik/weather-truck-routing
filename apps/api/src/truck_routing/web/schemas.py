@@ -37,6 +37,7 @@ class ErrorCode(StrEnum):
     NO_ROUTE = "no_route"
     TRIP_TOO_LONG = "trip_too_long"
     TOO_MANY_REQUESTS = "too_many_requests"
+    NOT_FOUND = "not_found"
     PROVIDER_QUOTA = "provider_quota"
     PROVIDER_TIMEOUT = "provider_timeout"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
@@ -292,6 +293,9 @@ class TripPlan(ApiSchema):
     corridor_points: str = Field(
         description="Pass this unchanged as `points` to the corridor weather request."
     )
+    corridor_signature: str | None = Field(
+        description="Pass this unchanged as `signature`. Null when the weather is simulated."
+    )
 
 
 # Corridor weather
@@ -312,6 +316,11 @@ class CorridorQuery(_SimulationContext):
     departure: AwareDatetime = Field(
         description="`departure` from the trip plan, which is in UTC.",
         examples=["2026-12-23T14:00:00Z"],
+    )
+    signature: str | None = Field(
+        None,
+        max_length=64,
+        description="`corridorSignature` from the trip plan. Live weather needs it.",
     )
 
     @model_validator(mode="after")

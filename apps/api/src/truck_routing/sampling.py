@@ -10,6 +10,7 @@ from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from truck_routing.route import Route
+from truck_routing.time_zones import is_in_bounds
 
 MAX_CHECKPOINT_PLACES = 350
 MAX_CORRIDOR_PLACES = 120
@@ -53,7 +54,7 @@ def corridor_places(routes: Iterable[Route], known: Iterable[GridPlace]) -> list
 
     Prefers `known` places, whose forecasts the Checkpoints already use, and adds others to
     either side. The spacing grows with the Trip so that there are never more than
-    `MAX_CORRIDOR_PLACES`.
+    `MAX_CORRIDOR_PLACES`. Places outside the box around the lower 48 states are left out.
     """
     walks = [route.at(m) for route in routes for m in _steps(route.miles)]
     path = {GridPlace(round(p.lat * 10), round(p.lon * 10)) for p in walks}
@@ -73,7 +74,7 @@ def _cover(path: set[GridPlace], known: list[GridPlace], spacing: int) -> list[G
 
     def add(place: GridPlace) -> None:
         row, column = place.lat_tenths // spacing, place.lon_tenths // spacing
-        if (row, column) in taken:
+        if (row, column) in taken or not is_in_bounds(place.lat, place.lon):
             return
         taken.add((row, column))
         chosen.append(place)

@@ -40,8 +40,8 @@ export function checkpointPopup(checkpoint: Checkpoint, simulated: boolean): HTM
   if (weather) {
     const gust = weather.gustMph === null ? "" : `, gusts ${formatWind(weather.gustMph)}`;
     row("Wind", `${formatWind(weather.windMph)}${gust}`);
-    row("Rain", formatRate(weather.rainInPerHr));
-    row("Snow", formatRate(weather.snowInPerHr));
+    row("Rain", formatRate("rain", weather.rainInPerHr));
+    row("Snow", formatRate("snow", weather.snowInPerHr));
   }
   root.append(details);
 

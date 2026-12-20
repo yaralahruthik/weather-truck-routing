@@ -36,6 +36,7 @@ export function useTrip(search: TripSearch) {
       ? {
           points: response.corridorPoints,
           departure: response.departure,
+          ...(response.corridorSignature && { signature: response.corridorSignature }),
           ...(response.sources.scenario && {
             scenario: response.sources.scenario,
             originLat: response.originLat,
@@ -52,5 +53,19 @@ export function useTrip(search: TripSearch) {
     [weatherQuery.data],
   );
 
-  return { isComplete: params !== null, planQuery, plan, weatherQuery, field, options };
+  // The heatmap may lack the same readings. It goes second, to reuse what the plan has fetched.
+  const checkWeatherAgain = async () => {
+    const { isSuccess } = await planQuery.refetch();
+    if (isSuccess) await weatherQuery.refetch();
+  };
+
+  return {
+    isComplete: params !== null,
+    planQuery,
+    plan,
+    weatherQuery,
+    field,
+    options,
+    checkWeatherAgain,
+  };
 }
