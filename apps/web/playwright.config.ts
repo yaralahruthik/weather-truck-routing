@@ -20,7 +20,9 @@ export default defineConfig({
       name: "firefox",
       use: {
         ...devices["Desktop Firefox"],
-        // CI has no graphics card, and Firefox then turns WebGL off unless told not to.
+        // The map needs WebGL. Without a graphics card, as in CI, Firefox only offers it in a
+        // window, so CI opens one on a virtual display.
+        headless: !process.env["CI"],
         launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } },
       },
     },
