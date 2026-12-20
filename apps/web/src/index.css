@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: #fbfbf9;
+  --foreground: #14212b;
+  --card: #ffffff;
+  --card-foreground: #14212b;
+  --primary: #17394f;
+  --primary-foreground: #ffffff;
+  --secondary: #eceeeb;
+  --secondary-foreground: #14212b;
+  --muted: #eceeeb;
+  --muted-foreground: #56636c;
+  --accent: #eceeeb;
+  --accent-foreground: #14212b;
+  --destructive: #b3202f;
+  --border: #dadeda;
+  --input: #bfc6c4;
+  --ring: #2f6f94;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .pressable {
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+  .pressable:active {
+    transform: scale(0.98);
+  }
+}
+
+/* MapLibre's own popup and attribution, matched to the rest of the interface. */
+.maplibregl-popup-content {
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px rgb(20 33 43 / 0.18);
+  font-family: var(--font-sans);
+  padding: 0.75rem 2rem 0.75rem 0.875rem;
+}
+.maplibregl-popup-close-button {
+  border-radius: 0 var(--radius-lg) 0 0;
+  font-size: 1.25rem;
+  height: 2rem;
+  width: 2rem;
+}
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+}
+
+/* Pinching zooms on a phone, where the buttons would cover the map. */
+@media (width < 40rem) {
+  .maplibregl-ctrl-top-right {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.truck-marker {
+  align-items: center;
+  background: #6b7a84;
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgb(20 33 43 / 0.4);
+  color: #ffffff;
+  display: flex;
+  font: 700 0.75rem var(--font-sans);
+  height: 1.375rem;
+  justify-content: center;
+  pointer-events: none;
+  width: 1.375rem;
+}
+.truck-marker[data-selected="true"] {
+  background: var(--foreground);
+  height: 1.625rem;
+  width: 1.625rem;
+}
