@@ -343,6 +343,14 @@ export class TripMap {
       },
       firstLabel,
     );
+    // Wide and invisible, so a finger can hit a thin line. It is below the Checkpoints,
+    // because the topmost layer gets the click.
+    map.addLayer({
+      id: "route-target",
+      type: "line",
+      source: ROUTES,
+      paint: { "line-width": 22, "line-opacity": 0 },
+    });
     map.addLayer({
       id: "checkpoint-dots",
       type: "circle",
@@ -376,14 +384,6 @@ export class TripMap {
         "symbol-sort-key": ["get", "order"],
       },
     });
-    // Wide and invisible, so a finger can hit a thin line.
-    map.addLayer({
-      id: "route-target",
-      type: "line",
-      source: ROUTES,
-      paint: { "line-width": 22, "line-opacity": 0 },
-    });
-
     this.#heatmap = new HeatmapOverlay(map, FIRST_LAYER);
 
     const targets = ["checkpoint-icons", "checkpoint-dots", "route-target"];
