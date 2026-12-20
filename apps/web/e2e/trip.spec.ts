@@ -202,3 +202,18 @@ test("a click on the map opens the checkpoint there", async ({ page }) => {
   await page.mouse.click(x + width / 2, y + height + 12);
   await expect(popup.getByText("500 mi from start")).toBeVisible();
 });
+
+test("without WebGL only the map is missing", async ({ page }) => {
+  await FakeApi.on(page);
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/");
+  await expect(page.getByText("The map cannot run in this browser.")).toBeVisible();
+  await fillTrip(page, "32,000");
+  await compare(page);
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+  await expect(page.getByRole("slider")).toBeVisible();
+  await page.getByRole("button", { name: "Show the checkpoint at 500 mi on the map" }).click();
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+});

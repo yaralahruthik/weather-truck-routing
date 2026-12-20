@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { CatchBoundary, getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
@@ -81,23 +81,34 @@ export function TripPage() {
         <div
           className={cn("flex min-w-0 flex-col lg:h-auto lg:flex-1", plan ? "h-[64svh]" : "h-80")}
         >
-          <Suspense fallback={<div className="flex-1 bg-muted" />}>
-            <MapPanel
-              ref={map}
-              clock={clock}
-              plan={plan}
-              selected={selected}
-              onSelectRoute={selectRoute}
-              weather={{
-                field,
-                failed: weatherQuery.isError,
-                retry: () => void weatherQuery.refetch(),
-              }}
-            />
-          </Suspense>
+          {/* MapLibre throws without WebGL. That must not take the form and the routes with it. */}
+          <CatchBoundary getResetKey={() => "map"} errorComponent={MapUnavailable}>
+            <Suspense fallback={<div className="flex-1 bg-muted" />}>
+              <MapPanel
+                ref={map}
+                clock={clock}
+                plan={plan}
+                selected={selected}
+                onSelectRoute={selectRoute}
+                weather={{
+                  field,
+                  failed: weatherQuery.isError,
+                  retry: () => void weatherQuery.refetch(),
+                }}
+              />
+            </Suspense>
+          </CatchBoundary>
           {plan && <Timeline clock={clock} plan={plan} />}
         </div>
       </div>
     </div>
+  );
+}
+
+function MapUnavailable() {
+  return (
+    <p className="grid flex-1 place-items-center bg-muted p-6 text-center text-sm text-muted-foreground">
+      The map cannot run in this browser. You can still plan a trip and compare the routes.
+    </p>
   );
 }

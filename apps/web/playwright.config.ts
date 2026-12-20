@@ -16,7 +16,14 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: devices["Desktop Chrome"] },
-    { name: "firefox", use: devices["Desktop Firefox"] },
+    {
+      name: "firefox",
+      use: {
+        ...devices["Desktop Firefox"],
+        // CI has no graphics card, and Firefox then turns WebGL off unless told not to.
+        launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } },
+      },
+    },
     { name: "webkit", use: devices["Desktop Safari"] },
     { name: "phone", use: devices["Pixel 7"] },
   ],
