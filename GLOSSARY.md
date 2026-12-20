@@ -103,3 +103,17 @@ _Avoid_: Best route, safest route, fastest route
 **Least-Bad Route**:
 The best-ranked **Route** of a **Trip** whose **Routes** all have **No Travel** miles. It is shown with a warning and is never a **Recommended Route**.
 _Avoid_: Fallback route, recommended route
+
+### Simulation
+
+**Simulated Weather**:
+Invented, repeatable weather that stands in for a forecast when the driver asks for it. It is always labelled and is never a forecast.
+_Avoid_: Fake forecast, test weather, mock weather
+
+**Scenario**:
+A named pattern of **Simulated Weather**, timed from the **Departure Time**: calm, crosswind, heavy snow or closed.
+_Avoid_: Preset, mode
+
+**Demo Route**:
+An illustrative **Route** prepared in advance for a demo **Trip**. It is not suitable for navigation and is only used with **Simulated Weather**.
+_Avoid_: Sample route, fake route
