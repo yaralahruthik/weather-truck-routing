@@ -70,16 +70,20 @@ Cloudflare Worker
           |-- Geoapify: address search (cached)
 ```
 
+Both apps are grouped by feature: one folder per part of the product, holding its rules, its endpoints or components, and what they need.
+
 | Path | What is there |
 | --- | --- |
-| `apps/api/src/truck_routing` | The rules: risk, checkpoints, ranking, simulation. Plain Python. |
-| `apps/api/src/truck_routing/providers` | TomTom, Open-Meteo and Geoapify |
-| `apps/api/src/truck_routing/web` | The HTTP API |
+| `apps/api/src/truck_routing/features` | `risk`, `routes` (TomTom), `weather` (Open-Meteo), `places` (Geoapify), `recommendation`, `simulation`, `corridor` and `trips` |
+| `apps/api/src/truck_routing/platform` | What every feature shares: Django settings, caching, rate limits, errors |
+| `apps/api/src/truck_routing/api.py` | Joins the features' endpoints into one API |
 | `apps/api/src/entry.py` | The only file that knows about Cloudflare |
-| `apps/web/src/heatmap` | The heatmap engine, with no React |
-| `apps/web/src/trip` | The form, route cards and explanations |
+| `apps/web/src/features` | `trip-page` (puts the screen together), `trip-form`, `trip-plan`, `recommendation`, `map`, `heatmap`, `timeline`, `simulation` and `risk` |
+| `apps/web/src/shared`, `apps/web/src/components/ui` | Helpers and shadcn/ui components that several features use |
 | `fixtures/risk-cases.json` | Cases that both copies of the risk rules must pass |
 | `docs/adr` | Decisions and their reasons |
+
+The rules (`domain.py` in each feature) are plain Python with no framework. [AGENTS.md](AGENTS.md) has the layout and naming rules.
 
 **Types come from one place.** Django Ninja describes the API in `apps/api/openapi.json`. Orval turns that file into the React Query hooks in `apps/web/src/api/generated`. Run `pnpm codegen` after changing the API.
 
