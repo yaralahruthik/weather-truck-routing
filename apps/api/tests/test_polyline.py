@@ -8,11 +8,12 @@ from truck_routing.polyline import decode, essential_points, miles_along, miles_
 
 def test_decodes_the_published_example() -> None:
     lats, lons = decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5)
-    assert (lats, lons) == ([38.5, 40.7, 43.252], [-120.2, -120.95, -126.453])
+    assert (lats.tolist(), lons.tolist()) == ([38.5, 40.7, 43.252], [-120.2, -120.95, -126.453])
 
 
 def test_uses_the_given_precision() -> None:
-    assert decode("_p~iF~ps|U", 6) == ([3.85], [-12.02])
+    lats, lons = decode("_p~iF~ps|U", 6)
+    assert (lats.tolist(), lons.tolist()) == ([3.85], [-12.02])
 
 
 def test_a_degree_of_latitude_is_about_69_miles() -> None:
@@ -22,7 +23,7 @@ def test_a_degree_of_latitude_is_about_69_miles() -> None:
 
 def test_miles_along_adds_up_the_steps() -> None:
     along = miles_along([40, 41, 41], [-90, -90, -89])
-    assert along[:2] == [0, pytest.approx(miles_between(40, -90, 41, -90))]
+    assert along.tolist()[:2] == [0, pytest.approx(miles_between(40, -90, 41, -90))]
     assert along[2] - along[1] == pytest.approx(miles_between(41, -90, 41, -89))
 
 

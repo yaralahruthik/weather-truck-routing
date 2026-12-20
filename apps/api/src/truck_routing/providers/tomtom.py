@@ -1,6 +1,7 @@
 """Truck routes from TomTom's Routing API, version 1. Nothing here may be stored: see ADR 0002."""
 
 import math
+from array import array
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from itertools import pairwise
@@ -125,8 +126,7 @@ def parse_route(route: dict[str, Any]) -> Route:
     TomTom gives exact distance and time at only some points, often miles apart. Between two of
     those, each point gets its share by distance along the road.
     """
-    lats: list[float] = []
-    lons: list[float] = []
+    lats, lons = array("d"), array("d")
     for leg in route["legs"]:
         # Neighbouring legs repeat the point where they meet. The indexes below count both.
         leg_lats, leg_lons = decode(leg["encodedPolyline"], leg["encodedPolylinePrecision"])
