@@ -1,0 +1,82 @@
+"""Where Cloudflare starts. Only this file knows about Cloudflare."""
+
+import os
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "truck_routing.web.settings")
+
+import logging
+from collections.abc import Sequence
+from typing import Any
+
+from pyodide.ffi import to_js
+from workers import WorkerEntrypoint, asgi, env, wait_until
+
+# Load everything now, so that the first request does not have to.
+import truck_routing.web.urls  # noqa: F401
+from truck_routing.web import services
+from truck_routing.web.asgi import application
+
+logger = logging.getLogger(__name__)
+
+_KEYS_PER_READ = 100
+
+
+class KvCache:
+    def __init__(self, namespace: Any) -> None:
+        self._namespace = namespace
+
+    async def get_many(self, keys: Sequence[str]) -> dict[str, str]:
+        found: dict[str, str] = {}
+        try:
+            for i in range(0, len(keys), _KEYS_PER_READ):
+                entries = await self._namespace.get(to_js(keys[i : i + _KEYS_PER_READ]), "text")
+                found |= {key: value for key, value in entries.to_py().items() if value}
+        except Exception:
+            logger.warning("Reading the cache failed", exc_info=True)
+        return found
+
+    async def put(self, key: str, value: str, seconds_to_live: int) -> None:
+        """Finishes after the response is sent."""
+        options = _object(expirationTtl=seconds_to_live)
+        try:
+            wait_until(self._namespace.put(key, value, options))
+        except Exception:
+            logger.warning("Writing the cache failed", exc_info=True)
+
+
+class CloudflareLimiter:
+    """Each action has its own rate limit binding. Counts are per Cloudflare location."""
+
+    def __init__(self, bindings: dict[str, Any]) -> None:
+        self._bindings = bindings
+
+    async def allows(self, action: str, visitor: str) -> bool:
+        result = await self._bindings[action].limit(_object(key=visitor))
+        return bool(result.success)
+
+
+def _object(**values: Any) -> Any:
+    from js import Object
+
+    return to_js(values, dict_converter=Object.fromEntries)
+
+
+def _cloudflare_services() -> services.Services:
+    return services.Services(
+        tomtom_key=getattr(env, "TOMTOM_API_KEY", None),
+        geoapify_key=getattr(env, "GEOAPIFY_API_KEY", None),
+        cache=KvCache(env.CACHE),
+        limiter=CloudflareLimiter(
+            {
+                "plan": env.PLAN_LIMIT,
+                "corridor": env.CORRIDOR_LIMIT,
+                "places": env.PLACES_LIMIT,
+            }
+        ),
+    )
+
+
+class Default(WorkerEntrypoint):
+    async def fetch(self, request: Any) -> Any:
+        services.use_once(_cloudflare_services)
+        return await asgi.fetch(application, request, self.env, self.ctx)
