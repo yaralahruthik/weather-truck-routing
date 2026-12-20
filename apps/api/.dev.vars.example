@@ -1,0 +1,12 @@
+# Local settings for the API. Copy this file to .dev.vars, which git ignores:
+#   cp apps/api/.dev.vars.example apps/api/.dev.vars
+# The simulated demos work with these values unchanged. Live trips need the two real keys.
+
+# Signs the heatmap requests that a trip plan issues. Any long random text works locally.
+CORRIDOR_SIGNING_KEY=local-development-only-change-me
+
+# Truck routes. Free key, no card: https://developer.tomtom.com
+TOMTOM_API_KEY=your-tomtom-key
+
+# Address search. Free key, no card: https://www.geoapify.com
+GEOAPIFY_API_KEY=your-geoapify-key

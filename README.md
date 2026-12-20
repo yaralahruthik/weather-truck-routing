@@ -105,12 +105,10 @@ pnpm install
 (cd apps/api && uv sync)
 ```
 
-For live trips, create `apps/api/.dev.vars`. Simulated demos work without real keys, but the file must exist with a signing key:
+Copy the sample settings. The simulated demos work with them as they are. For live trips, put your own TomTom and Geoapify keys in the copy, which git ignores:
 
-```
-CORRIDOR_SIGNING_KEY=any-long-random-text
-TOMTOM_API_KEY=your-key
-GEOAPIFY_API_KEY=your-key
+```sh
+cp apps/api/.dev.vars.example apps/api/.dev.vars
 ```
 
 Then build the web app once, because the Worker expects it, and start both parts:
