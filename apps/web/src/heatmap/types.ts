@@ -40,3 +40,9 @@ export interface Grid {
   /** Each pixel's weights sum to 1. */
   weight: Float32Array;
 }
+
+/** Whether the layer lacks any reading that it draws. */
+export function isIncomplete({ values }: WeatherField, layer: HeatmapLayer): boolean {
+  const drawn = layer === "risk" ? Object.values(values) : [values[layer]];
+  return drawn.some((readings) => readings.some(Number.isNaN));
+}

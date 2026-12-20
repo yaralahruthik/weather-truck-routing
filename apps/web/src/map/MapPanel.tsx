@@ -1,9 +1,9 @@
-import { type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ForecastClock } from "@/forecast/clock";
-import type { HeatmapLayer, WeatherField } from "@/heatmap/types";
+import { type HeatmapLayer, isIncomplete, type WeatherField } from "@/heatmap/types";
 import type { TripPlan } from "@/trip/model";
 
 import { Legend } from "./Legend";
@@ -46,7 +46,7 @@ export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }:
   useEffect(() => {
     const map = new TripMap(container.current!, clock, {
       onSelectRoute: (index) => selectRoute.current(index),
-      onError: () => setIsBroken(true),
+      onBroken: setIsBroken,
     });
     tripMap.current = map;
     return () => map.destroy();
@@ -82,7 +82,10 @@ export function MapPanel({ ref, clock, plan, selected, onSelectRoute, weather }:
     setLayer(next);
     void tripMap.current!.setLayer(next);
   };
-  const hasUnknown = plan?.routes.some((route) => route.unknownMiles > 0) ?? false;
+  const hasGaps = useMemo(() => field !== undefined && isIncomplete(field, layer), [field, layer]);
+  // The risk legend also explains the Checkpoints.
+  const hasUnknown =
+    hasGaps || (layer === "risk" && plan?.routes.some((route) => route.unknownMiles > 0) === true);
   const isDrawn = field !== undefined && drawnField === field;
 
   return (

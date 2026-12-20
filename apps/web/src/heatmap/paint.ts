@@ -14,6 +14,12 @@ const CONDITIONS = ["wind", "rain", "snow"] as const;
 /** Low covers most of most trips, so it stays faint and lets the map show through. */
 const RISK_OPACITY = [0.3, 0.62, 0.68, 0.72, 0.8] as const;
 const UNKNOWN_OPACITY = 0.6;
+/**
+ * Neighbouring risk colours mix this close to a limit, so the edges look smooth. The mix is
+ * even at the limit itself, and everywhere else the colour is exactly the level's own.
+ */
+const EDGE: Record<Condition, number> = { wind: 0.8, rain: 0.01, snow: 0.05 };
+const EDGE_STEPS = 8;
 const RAMP_STEPS = 256;
 const RAMP_OPACITY = [0.25, 0.8] as const;
 
@@ -74,9 +80,9 @@ export class HeatmapPainter {
           r += share * rain[sample]!;
           s += share * snow[sample]!;
         }
-        entry = riskLevel(w, r, s, loadWeight);
+        entry = this.#riskEntry(w, r, s, loadWeight);
       } else {
-        entry = riskLevel(
+        entry = this.#riskEntry(
           this.#at(wind, i, false),
           this.#at(rain, i, false),
           this.#at(snow, i, false),
@@ -99,6 +105,22 @@ export class HeatmapPainter {
       image[out + 2] = palette[from + 2]!;
       image[out + 3] = (palette[from + 3]! * opacity[p]!) / 255;
     }
+  }
+
+  /** The level's colour, or a mix of two that this writes to the end of the table. */
+  #riskEntry(wind: number, rain: number, snow: number, loadWeight: number): number {
+    const calmer = levelNear(wind, rain, snow, loadWeight, -1);
+    if (calmer === levelNear(wind, rain, snow, loadWeight, 1)) return calmer;
+    const mix = MIXED_ENTRY * 4;
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = 0;
+      for (let step = 0; step < EDGE_STEPS; step++) {
+        const offset = (2 * step + 1) / EDGE_STEPS - 1;
+        sum += RISK_TABLE[levelNear(wind, rain, snow, loadWeight, offset) * 4 + channel]!;
+      }
+      RISK_TABLE[mix + channel] = Math.round(sum / EDGE_STEPS);
+    }
+    return MIXED_ENTRY;
   }
 
   /** Returns false if any sample lacks a reading at this time. */
@@ -147,9 +169,22 @@ export class HeatmapPainter {
   }
 }
 
-const RISK_TABLE = table(
-  RISK_LEVELS.map((level) => [parseHex(RISK_COLOURS[level]), RISK_OPACITY[level]]),
-);
+/** The level if every reading were a little lower (-1) or higher (1). */
+function levelNear(wind: number, rain: number, snow: number, loadWeight: number, offset: number) {
+  return riskLevel(
+    wind + EDGE.wind * offset,
+    rain + EDGE.rain * offset,
+    snow + EDGE.snow * offset,
+    loadWeight,
+  );
+}
+
+/** One more entry than there are levels: the last is for the mix at an edge. */
+const MIXED_ENTRY = RISK_LEVELS.length;
+const RISK_TABLE = table([
+  ...RISK_LEVELS.map((level) => [parseHex(RISK_COLOURS[level]), RISK_OPACITY[level]] as const),
+  [[0, 0, 0], 0],
+]);
 const UNKNOWN_TABLE = table([
   [parseHex(UNKNOWN_COLOUR), UNKNOWN_OPACITY],
   [parseHex(UNKNOWN_COLOUR), UNKNOWN_OPACITY / 4],

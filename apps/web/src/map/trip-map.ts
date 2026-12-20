@@ -60,7 +60,10 @@ export class TripMap {
   constructor(
     container: HTMLElement,
     clock: ForecastClock,
-    { onSelectRoute, onError }: { onSelectRoute: (index: number) => void; onError: () => void },
+    {
+      onSelectRoute,
+      onBroken,
+    }: { onSelectRoute: (index: number) => void; onBroken: (isBroken: boolean) => void },
   ) {
     this.#clock = clock;
     this.#map = new MapLibreMap({
@@ -80,13 +83,15 @@ export class TripMap {
     this.#ready = new Promise((resolve) => {
       this.#map.once("load", () => {
         loaded = true;
+        // An early error, such as one lost tile, did not stop the map after all.
+        if (!this.#destroyed) onBroken(false);
         if (!this.#destroyed) this.#addLayers(onSelectRoute);
         resolve();
       });
     });
     this.#map.on("error", () => {
       // A single missing tile is harmless. Without the style there is no map at all.
-      if (!loaded) onError();
+      if (!loaded) onBroken(true);
     });
     this.#stopFrames = clock.subscribeToFrames(() => this.#drawMoment());
   }
@@ -365,11 +370,16 @@ export class TripMap {
   }
 }
 
+const link = (href: string, text: string): string =>
+  `<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
+
 function creditsFor({ routeSource, weatherSource }: TripPlan): string[] {
   return [
-    routeSource === "live" ? "Routes © TomTom" : "Illustrative routes: US Census Bureau",
+    routeSource === "live"
+      ? link("https://www.tomtom.com/", "Routes © TomTom")
+      : "Illustrative routes: US Census Bureau",
     weatherSource === "live"
-      ? '<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a>'
+      ? link("https://open-meteo.com/", "Weather data by Open-Meteo.com")
       : "Simulated weather",
   ];
 }

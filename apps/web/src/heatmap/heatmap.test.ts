@@ -108,6 +108,27 @@ describe("buildGrid", () => {
     }
   });
 
+  it("changes steadily between samples instead of holding each one's value around it", () => {
+    // Samples on a square lattice whose values are their longitudes: a plane.
+    const samples: LonLat[] = [];
+    for (let lon = -101; lon <= -97; lon++) {
+      for (let lat = 39; lat <= 43; lat++) samples.push([lon, lat]);
+    }
+    const route: LonLat[] = [
+      [-100, 41],
+      [-98, 41],
+    ];
+    const lattice = buildGrid({ samples, routes: [route] });
+    for (let lon = -99.9; lon < -98; lon += 0.13) {
+      const start = lattice.pixels.indexOf(pixelAt(lattice, [lon, 41.02])) * lattice.neighbours;
+      let value = 0;
+      for (let n = start; n < start + lattice.neighbours; n++) {
+        value += lattice.weight[n]! * samples[lattice.sampleIndex[n]!]![0];
+      }
+      expect(Math.abs(value - lon)).toBeLessThan(0.02);
+    }
+  });
+
   it("covers the Corridor, fades at its edge and stops beyond it", () => {
     const opacityAt = (milesNorth: number) => {
       const place: LonLat = [ROUTE[1]![0], ROUTE[1]![1] + milesNorth / 69.17];
@@ -144,6 +165,16 @@ describe("HeatmapPainter", () => {
     expect(paintAt(weather, DENVER).rgb).toEqual(colourOf(RiskLevel.Low));
   });
 
+  it("mixes two levels only next to the limit between them", () => {
+    const at = (mph: number) => paintAt(field({ wind: [everywhere(mph)] }), DENVER).rgb;
+    const [low, moderate] = [colourOf(RiskLevel.Low), colourOf(RiskLevel.Moderate)];
+    expect(at(24)).toEqual(low);
+    expect(at(26)).toEqual(moderate);
+    const red = (rgb: ArrayLike<number>) => rgb[0]!;
+    expect(red(at(24.8))).toBeLessThan((red(low) + red(moderate)) / 2);
+    expect(red(at(25.2))).toBeGreaterThan((red(low) + red(moderate)) / 2);
+  });
+
   it("applies the load rules", () => {
     const weather = field({ wind: [everywhere(50)] });
     expect(paintAt(weather, DENVER, { loadWeight: 30_000 }).rgb).toEqual(colourOf(3));
@@ -151,8 +182,8 @@ describe("HeatmapPainter", () => {
   });
 
   it("blends the weather between hours, then classifies it", () => {
-    // Halfway from 20 to 70 mph is 45, which is Severe. Averaging the levels would give High.
-    const weather = field({ wind: [everywhere(20), everywhere(70)] });
+    // Halfway from 20 to 74 mph is 47, which is Severe. Averaging the levels would give High.
+    const weather = field({ wind: [everywhere(20), everywhere(74)] });
     expect(paintAt(weather, DENVER, { hour: 0.5 }).rgb).toEqual(colourOf(RiskLevel.Severe));
   });
 

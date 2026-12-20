@@ -14,7 +14,10 @@ const LONGEST_SIDE = 512;
 const LONGEST_SIDE_FOR_LONG_TRIPS = 1024;
 const MILES_PER_PIXEL_WANTED = 2;
 
+/** Weights kept for each pixel. A pixel rarely borders more samples than this. */
 const NEIGHBOURS = 8;
+/** Samples checked for a border, closest first. */
+const CANDIDATES = 24;
 
 export function buildGrid({ samples, routes }: GridInput): Grid {
   if (samples.length === 0) throw new Error("the heatmap needs at least one sample");
@@ -128,9 +131,14 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Weighs each pixel's nearest samples by inverse distance. The weights reach zero at the
- * first sample left out (Franke and Little's method), so the picture has no seams where the
- * set of nearest samples changes, and a pixel on a sample shows exactly that sample.
+ * Weighs the samples around each pixel by Laplace's natural neighbour method. Imagine adding
+ * the pixel to a map divided between the samples, where each place belongs to its nearest one.
+ * A sample's weight is the length of the border it would share with the pixel, divided by the
+ * distance between them.
+ *
+ * Values change steadily from one sample to the next, with no flat patch around each sample,
+ * so the boundaries between risk levels follow the weather and not the samples' layout. The
+ * result never leaves the range of the samples, and a pixel on a sample shows exactly it.
  */
 function weigh(samples: readonly Point[], pixels: Uint32Array, frame: Frame) {
   const neighbours = Math.min(NEIGHBOURS, samples.length);
@@ -139,42 +147,136 @@ function weigh(samples: readonly Point[], pixels: Uint32Array, frame: Frame) {
 
   const xs = Float64Array.from(samples, ([x]) => (x - frame.left) / frame.scale);
   const ys = Float64Array.from(samples, ([, y]) => (y - frame.top) / frame.scale);
-  // The nearest samples so far, closest first, with one extra to set the radius.
-  const nearest = new Int32Array(neighbours + 1);
-  const nearestSquared = new Float64Array(neighbours + 1);
+  const nearby = new NearestSamples(xs, ys, Math.min(CANDIDATES, samples.length));
+  const cell = new Cell();
+  const shares: { sample: number; share: number }[] = [];
 
   for (let p = 0; p < pixels.length; p++) {
     const x = (pixels[p]! % frame.width) + 0.5;
     const y = Math.floor(pixels[p]! / frame.width) + 0.5;
-    nearestSquared.fill(Infinity);
-    for (let s = 0; s < xs.length; s++) {
-      const squared = (xs[s]! - x) ** 2 + (ys[s]! - y) ** 2;
-      if (squared >= nearestSquared[neighbours]!) continue;
-      let slot = neighbours;
-      while (slot > 0 && nearestSquared[slot - 1]! > squared) {
-        nearestSquared[slot] = nearestSquared[slot - 1]!;
-        nearest[slot] = nearest[slot - 1]!;
-        slot--;
-      }
-      nearestSquared[slot] = squared;
-      nearest[slot] = s;
+    const start = p * neighbours;
+    nearby.find(x, y);
+    const closest = nearby.sample[0]!;
+    if (nearby.squared[0]! < 0.5) {
+      // The sample is inside this pixel.
+      sampleIndex[start] = closest;
+      weight[start] = 1;
+      continue;
     }
 
-    const radius = Math.sqrt(nearestSquared[neighbours]!);
-    let total = 0;
-    for (let n = 0; n < neighbours; n++) {
-      const distance = Math.max(Math.sqrt(nearestSquared[n]!), 1e-3);
-      const reach = Number.isFinite(radius) ? Math.max(0, 1 - distance / radius) : 1;
-      const w = (reach / distance) ** 2;
-      sampleIndex[p * neighbours + n] = nearest[n]!;
-      weight[p * neighbours + n] = w;
-      total += w;
+    cell.reset(Math.sqrt(nearby.squared[nearby.count - 1]!) * 2);
+    for (let n = 0; n < nearby.count; n++) {
+      // A sample more than twice as far as the cell's furthest corner cannot touch the cell.
+      if (nearby.squared[n]! >= 4 * cell.reachSquared()) break;
+      const sample = nearby.sample[n]!;
+      cell.cut(xs[sample]! - x, ys[sample]! - y, n);
     }
-    for (let n = 0; n < neighbours; n++) {
-      const i = p * neighbours + n;
-      // The total is zero only when every nearest sample is equally far away.
-      weight[i] = total > 0 ? weight[i]! / total : 1 / neighbours;
+
+    shares.length = 0;
+    let total = 0;
+    cell.forEachBorder((n, length) => {
+      const share = length / Math.sqrt(nearby.squared[n]!);
+      shares.push({ sample: nearby.sample[n]!, share });
+    });
+    if (shares.length > neighbours) shares.sort((a, b) => b.share - a.share);
+    const used = Math.min(shares.length, neighbours);
+    for (let n = 0; n < used; n++) total += shares[n]!.share;
+    for (let n = 0; n < used; n++) {
+      sampleIndex[start + n] = shares[n]!.sample;
+      weight[start + n] = shares[n]!.share / total;
     }
   }
   return { neighbours, sampleIndex, weight };
+}
+
+/** Finds the samples closest to a place, closest first. */
+class NearestSamples {
+  readonly sample: Int32Array;
+  readonly squared: Float64Array;
+
+  constructor(
+    readonly xs: Float64Array,
+    readonly ys: Float64Array,
+    readonly count: number,
+  ) {
+    this.sample = new Int32Array(count);
+    this.squared = new Float64Array(count);
+  }
+
+  find(x: number, y: number): void {
+    const { xs, ys, sample, squared } = this;
+    const last = this.count - 1;
+    squared.fill(Infinity);
+    for (let s = 0; s < xs.length; s++) {
+      const distance = (xs[s]! - x) ** 2 + (ys[s]! - y) ** 2;
+      if (distance >= squared[last]!) continue;
+      let slot = last;
+      while (slot > 0 && squared[slot - 1]! > distance) {
+        squared[slot] = squared[slot - 1]!;
+        sample[slot] = sample[slot - 1]!;
+        slot--;
+      }
+      squared[slot] = distance;
+      sample[slot] = s;
+    }
+  }
+}
+
+/** The area closer to a pixel than to any sample: a convex polygon around (0, 0). */
+class Cell {
+  #xs: number[] = [];
+  #ys: number[] = [];
+  /** Who is on the other side of the border from each corner to the next. -1 is nobody. */
+  #across: number[] = [];
+
+  reset(halfSide: number): void {
+    this.#xs = [-halfSide, halfSide, halfSide, -halfSide];
+    this.#ys = [-halfSide, -halfSide, halfSide, halfSide];
+    this.#across = [-1, -1, -1, -1];
+  }
+
+  reachSquared(): number {
+    let reach = 0;
+    for (let i = 0; i < this.#xs.length; i++) {
+      reach = Math.max(reach, this.#xs[i]! ** 2 + this.#ys[i]! ** 2);
+    }
+    return reach;
+  }
+
+  /** Removes the part that is closer to a sample at (x, y). */
+  cut(x: number, y: number, sample: number): void {
+    const [oldXs, oldYs, oldAcross] = [this.#xs, this.#ys, this.#across];
+    const limit = (x * x + y * y) / 2;
+    const past = (i: number) => oldXs[i]! * x + oldYs[i]! * y - limit;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const across: number[] = [];
+    for (let i = 0; i < oldXs.length; i++) {
+      const next = (i + 1) % oldXs.length;
+      const [a, b] = [past(i), past(next)];
+      if (a <= 0) {
+        xs.push(oldXs[i]!);
+        ys.push(oldYs[i]!);
+        across.push(oldAcross[i]!);
+      }
+      if (a <= 0 === b <= 0) continue;
+      const share = a / (a - b);
+      xs.push(oldXs[i]! + (oldXs[next]! - oldXs[i]!) * share);
+      ys.push(oldYs[i]! + (oldYs[next]! - oldYs[i]!) * share);
+      // The new border starts where the outline leaves the kept side.
+      across.push(a <= 0 ? sample : oldAcross[i]!);
+    }
+    this.#xs = xs;
+    this.#ys = ys;
+    this.#across = across;
+  }
+
+  forEachBorder(visit: (sample: number, length: number) => void): void {
+    for (let i = 0; i < this.#xs.length; i++) {
+      if (this.#across[i]! < 0) continue;
+      const next = (i + 1) % this.#xs.length;
+      const length = Math.hypot(this.#xs[next]! - this.#xs[i]!, this.#ys[next]! - this.#ys[i]!);
+      if (length > 0) visit(this.#across[i]!, length);
+    }
+  }
 }
