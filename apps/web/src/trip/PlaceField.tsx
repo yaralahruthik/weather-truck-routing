@@ -81,7 +81,7 @@ export function PlaceField({ id, label, value, onChange, error }: PlaceFieldProp
               </Combobox.List>
               {found.length > 0 && (
                 <p className="px-2 pt-1 text-[0.6875rem] text-muted-foreground">
-                  Search by{" "}
+                  Powered by{" "}
                   <a
                     className="underline"
                     href="https://www.geoapify.com/"

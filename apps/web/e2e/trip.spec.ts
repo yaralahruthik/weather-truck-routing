@@ -1,0 +1,112 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { FakeApi } from "./fake-api";
+
+async function choosePlace(page: Page, field: string, text: string, label: string) {
+  await page.getByLabel(field).fill(text);
+  await page.getByRole("option", { name: label }).click();
+}
+
+async function fillTrip(page: Page, load: string) {
+  await choosePlace(page, "Origin", "chic", "Chicago, IL");
+  await choosePlace(page, "Destination", "denv", "Denver, CO");
+  await page.getByLabel("Departure").fill("2026-12-23T08:00");
+  await page.getByLabel("Load weight (lb)").fill(load);
+}
+
+const compare = (page: Page) => page.getByRole("button", { name: "Compare routes" }).click();
+
+test("plans a trip and explains the recommendation", async ({ page }) => {
+  const api = await FakeApi.on(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  await fillTrip(page, "32,000");
+  await page.getByRole("button", { name: "10 miles" }).click();
+  await compare(page);
+
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+  await expect(page.getByText("no No Travel miles, against 500 on Route A")).toBeVisible();
+  const routes = page.getByRole("region", { name: "Routes", exact: true });
+  await expect(routes.getByText("Recommended")).toHaveCount(1);
+  await expect(routes.getByText("15 h", { exact: true })).toBeVisible();
+  await expect(routes.getByText("16 h 30 min", { exact: true })).toBeVisible();
+  expect(Object.fromEntries(api.requests["trip-plan"]![0]!)).toEqual({
+    departure: "2026-12-23T08:00",
+    destinationLat: "39.74",
+    destinationLon: "-104.99",
+    loadWeightLb: "32000",
+    originLat: "41.88",
+    originLon: "-87.63",
+    spacingMiles: "10",
+  });
+  expect(api.requests["corridor-weather"]![0]!.get("signature")).toBe("signed");
+
+  // A reading close to a limit agrees with its level.
+  await expect(page.getByRole("cell", { name: "Wind 24.6 mph" }).first()).toBeVisible();
+  // ETAs use each Checkpoint's own clock.
+  await expect(page.getByRole("cell", { name: /CST/ }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /MST/ })).toBeVisible();
+
+  // The slider moves by whole hours, and the heatmap has layers.
+  await expect(page.getByText("Loading the heatmap…")).toBeHidden();
+  await expect(page.getByText("at departure")).toBeVisible();
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("1 h after departure")).toBeVisible();
+  await page.getByRole("button", { name: "Wind", exact: true }).click();
+  await expect(page.getByText("55+ mph")).toBeVisible();
+
+  // A Checkpoint opens on the map.
+  await page.getByRole("button", { name: "Show the checkpoint at 500 mi on the map" }).click();
+  await expect(page.getByText("500 mi from start")).toBeVisible();
+
+  // The link reopens the same Trip.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("refuses a load that is not a number of pounds", async ({ page }) => {
+  const api = await FakeApi.on(page);
+  await page.goto("/");
+  await fillTrip(page, ",");
+  await compare(page);
+  await expect(page.getByText("Use a whole number of pounds.")).toBeVisible();
+  expect(api.requests["trip-plan"]).toHaveLength(0);
+});
+
+test("after a failure, new inputs are asked for once", async ({ page }) => {
+  const api = await FakeApi.on(page);
+  const message = "TomTom is not available right now. Try again later.";
+  api.failure = { code: "provider_unavailable", message, fields: [] };
+  await page.goto("/");
+  await fillTrip(page, "32,000");
+  await compare(page);
+  await expect(page.getByText(message)).toBeVisible();
+
+  api.failure = null;
+  api.requests["trip-plan"]!.length = 0;
+  await page.getByLabel("Load weight (lb)").fill("20,000");
+  await compare(page);
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+  expect(api.requests["trip-plan"]!.map((query) => query.get("loadWeightLb"))).toEqual(["20000"]);
+});
+
+test("missing weather withholds the recommendation until it is complete", async ({ page }) => {
+  const api = await FakeApi.on(page);
+  api.hasGap = true;
+  await page.goto("/");
+  await fillTrip(page, "32,000");
+  await compare(page);
+  await expect(page.getByRole("heading", { name: "No recommendation yet" })).toBeVisible();
+  const legend = page.getByRole("list", { name: "Risk levels" });
+  await expect(legend.getByText("Unknown")).toBeVisible();
+
+  api.hasGap = false;
+  await page.getByRole("button", { name: "Check the weather again" }).click();
+  await expect(page.getByRole("heading", { name: "Take Route B" })).toBeVisible();
+  await expect(legend.getByText("Unknown")).toBeHidden();
+  expect(api.requests["corridor-weather"]).toHaveLength(2);
+});
