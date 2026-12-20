@@ -28,6 +28,8 @@ jobs:
       - run: pnpm --filter @truck-routing/web typecheck
       - run: pnpm --filter @truck-routing/web test
       - run: pnpm --filter @truck-routing/web build
+      - run: pnpm --filter @truck-routing/web exec playwright install --with-deps --only-shell chromium firefox webkit
+      - run: pnpm test:browser
 
   api:
     runs-on: ubuntu-latest
