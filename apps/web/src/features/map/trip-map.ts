@@ -107,20 +107,26 @@ export class TripMap {
   async showTrip(plan: TripPlan | null, selected: number): Promise<void> {
     await this.#ready;
     if (this.#destroyed) return;
+    const hadPlan = this.#plan !== null;
     this.#plan = plan;
     this.#selected = selected;
     this.#popup?.remove();
     this.#heatmap!.clear();
     this.#drawRoutes();
     this.#placeMarkers();
-    if (!plan) return;
-    this.#credit(creditsFor(plan));
+    this.#credit(plan ? creditsFor(plan) : []);
+    // The slider below the map comes and goes with the trip, and changes the map's height.
+    this.#map.resize();
+    if (!plan) {
+      if (hadPlan) {
+        this.#map.fitBounds(UNITED_STATES, { duration: prefersStillness() ? 0 : 700 });
+      }
+      return;
+    }
     const bounds = new LngLatBounds();
     for (const route of plan.routes) {
       for (const { lon, lat } of route.points) bounds.extend([lon, lat]);
     }
-    // The slider has just appeared below the map and changed its height.
-    this.#map.resize();
     const narrow = this.#map.getContainer().clientWidth < 640;
     this.#map.fitBounds(bounds, {
       padding: narrow

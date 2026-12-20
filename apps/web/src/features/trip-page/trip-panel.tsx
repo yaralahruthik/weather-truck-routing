@@ -47,7 +47,6 @@ export function TripPanel(props: TripPanelProps) {
       ) : (
         <>
           <TripForm
-            key={JSON.stringify(search)}
             search={search}
             options={options}
             isPlanning={isPlanning}

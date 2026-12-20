@@ -1,4 +1,4 @@
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
@@ -41,9 +41,18 @@ export function TripPage() {
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
-      <header className="flex items-center gap-2.5 border-b bg-card px-4 py-2.5">
-        <img src="/favicon.svg" alt="" className="size-6" />
-        <p className="font-semibold">Weather-aware truck routing</p>
+      <header className="flex border-b bg-card px-2">
+        <Link
+          to="/"
+          search={{}}
+          // Only the empty form is home. A trip has the same path.
+          activeOptions={{ exact: true }}
+          aria-label="Weather-aware truck routing, home"
+          className="flex items-center gap-2.5 rounded-md px-2 py-2.5 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        >
+          <img src="/favicon.svg" alt="" className="size-6" />
+          Weather-aware truck routing
+        </Link>
       </header>
       {search.simulate && (
         <SimulationBanner
@@ -59,6 +68,8 @@ export function TripPage() {
           )}
         >
           <TripPanel
+            // Other inputs start a new form, with none of the old values.
+            key={JSON.stringify(search)}
             search={search}
             trip={trip}
             selected={selected}
